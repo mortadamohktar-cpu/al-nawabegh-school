@@ -1982,7 +1982,7 @@ async function bindAssignmentFields(name,item){
  var oldTeacher=item&&item.teacher_id?String(item.teacher_id):String(teacherEl&&teacherEl.value||"");
  function refresh(){
   var classId=String(classEl.value||"");
-  var allowed=cs.filter(x=>String(x.class_id)===classId);
+  var allowed=cs.filter(x=>String(x.class_id)===classId);if(name==="الواجبات"&&teacher()&&window.currentUserProfile.teacher_id){var mine=links.filter(x=>String(x.teacher_id)===String(window.currentUserProfile.teacher_id)).map(x=>String(x.class_subject_id));allowed=allowed.filter(x=>mine.includes(String(x.id)));}
   var subjectIds=allowed.map(x=>String(x.subject_id));
   var subs=(cache.subjects||[]).filter(x=>subjectIds.includes(String(x.id)));
   subjectEl.innerHTML="<option value=''>— اختر —</option>"+subs.map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.name)+"</option>").join("");
