@@ -1,4 +1,5 @@
 name: Deploy Al-Nawabegh School to GitHub Pages
+# Trigger fresh deployment with runtime PostHog config
 
 on:
   push:
