@@ -1970,6 +1970,38 @@ var configs={
 "المدفوعات":{table:"financial_payments",title:"المدفوعات والإيصالات",cols:[["student_id","الطالب"],["fee_id","بند الرسوم"],["amount_paid","المبلغ المدفوع"],["payment_date","تاريخ الدفع"],["receipt_number","رقم الإيصال"],["payment_method","طريقة الدفع"]],fields:[{name:"student_id",label:"الطالب",type:"select",options:opts("students"),required:true},{name:"fee_id",label:"بند الرسوم",type:"select",options:opts("financial_fees")},{name:"amount_paid",label:"المبلغ المدفوع",type:"number",required:true},{name:"payment_date",label:"تاريخ الدفع",type:"date",required:true},{name:"receipt_number",label:"رقم الإيصال"},{name:"payment_method",label:"طريقة الدفع"},{name:"notes",label:"ملاحظات",type:"textarea"}],search:["receipt_number","payment_method","notes"],map:{student_id:"students",fee_id:"financial_fees"}},
 "المصروفات":{table:"financial_expenses",title:"مصروفات المدرسة",cols:[["title","البيان"],["category","التصنيف"],["amount","المبلغ"],["expense_date","التاريخ"],["notes","ملاحظات"]],fields:[{name:"title",label:"بيان المصروف",required:true},{name:"category",label:"التصنيف"},{name:"amount",label:"المبلغ",type:"number",required:true},{name:"expense_date",label:"تاريخ الصرف",type:"date",required:true},{name:"notes",label:"ملاحظات",type:"textarea"}],search:["title","category","notes"]}
 };
+async function bindAssignmentFields(name,item){
+ if(name!=="الواجبات"&&name!=="الامتحانات")return;
+ var form=document.getElementById("allModuleForm");if(!form)return;
+ var classEl=form.querySelector("[name='class_id']"),subjectEl=form.querySelector("[name='subject_id']"),teacherEl=form.querySelector("[name='teacher_id']");
+ if(!classEl||!subjectEl)return;
+ var [csRes,linksRes]=await Promise.all([db.from("class_subjects").select("id,class_id,subject_id"),db.from("teacher_class_subjects").select("teacher_id,class_subject_id")]);
+ if(csRes.error)throw csRes.error;if(linksRes.error)throw linksRes.error;
+ var cs=csRes.data||[],links=linksRes.data||[];
+ var oldSubject=item&&item.subject_id?String(item.subject_id):String(subjectEl.value||"");
+ var oldTeacher=item&&item.teacher_id?String(item.teacher_id):String(teacherEl&&teacherEl.value||"");
+ function refresh(){
+  var classId=String(classEl.value||"");
+  var allowed=cs.filter(x=>String(x.class_id)===classId);
+  var subjectIds=allowed.map(x=>String(x.subject_id));
+  var subs=(cache.subjects||[]).filter(x=>subjectIds.includes(String(x.id)));
+  subjectEl.innerHTML="<option value=''>— اختر —</option>"+subs.map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.name)+"</option>").join("");
+  var wanted=subjectIds.includes(oldSubject)?oldSubject:"";
+  subjectEl.value=wanted;
+  if(name==="الواجبات"&&teacherEl){
+   var classSubject=allowed.find(x=>String(x.subject_id)===String(subjectEl.value));
+   var teacherIds=classSubject?links.filter(x=>String(x.class_subject_id)===String(classSubject.id)).map(x=>String(x.teacher_id)):[];
+   var ts=(cache.teachers||[]).filter(x=>teacherIds.includes(String(x.id)));
+   if(teacher()&&window.currentUserProfile.teacher_id)ts=ts.filter(x=>String(x.id)===String(window.currentUserProfile.teacher_id));
+   teacherEl.innerHTML="<option value=''>— اختر —</option>"+ts.map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.full_name)+"</option>").join("");
+   teacherEl.value=teacherIds.includes(oldTeacher)&&ts.some(x=>String(x.id)===oldTeacher)?oldTeacher:"";
+   if(teacher()&&window.currentUserProfile.teacher_id){teacherEl.value=String(window.currentUserProfile.teacher_id);teacherEl.disabled=true;}
+  }
+ }
+ classEl.addEventListener("change",function(){oldSubject="";oldTeacher="";refresh();});
+ subjectEl.addEventListener("change",function(){oldTeacher="";if(name==="الواجبات"&&teacherEl){var keep=subjectEl.value;oldSubject=keep;refresh();}});
+ refresh();
+}
 async function generic(name){var c=configs[name];if(!c)return false;var financeRole=role()==="admin"||role()==="accountant";var canWrite=admin()||((name==="الرسوم الدراسية"||name==="المدفوعات"||name==="المصروفات")&&financeRole)||(name==="الواجبات"&&teacher());if(name==="الحسابات"||name==="أولياء الأمور"){if(!admin()){root.innerHTML="<h3>"+esc(c.title)+"</h3><p class='module-empty'>هذا القسم متاح لمدير النظام فقط.</p>";return true;}}
 if(name==="الواجبات"&&teacher()&&!window.currentUserProfile.teacher_id){root.innerHTML="<h3>الواجبات</h3><p class='module-empty'>حساب المعلم غير مرتبط بسجل معلم. راجع مدير النظام.</p>";return true;}
 root.innerHTML="<h3>"+esc(c.title)+"</h3><div class='module-toolbar'><input id='allSearch' class='module-search' placeholder='بحث في السجلات'><div>"+(canWrite&&name!=="الحسابات"?"<button id='allAdd' class='module-btn'>إضافة جديد</button>":"")+"</div></div><div id='allRows' class='module-table-wrap'>جارٍ تحميل البيانات...</div>";
@@ -1979,10 +2011,10 @@ if(name==="أولياء الأمور"){var ps=await get("profiles","id,full_name
 var query=db.from(c.table).select("*");if(name==="الواجبات"&&teacher())query=query.eq("teacher_id",window.currentUserProfile.teacher_id);if(name==="الحسابات")query=query.order("full_name");else if(name==="أولياء الأمور")query=query.order("id",{ascending:false});else query=query.order("id",{ascending:false});
 var res=await query;if(res.error){root.innerHTML="<h3>"+esc(c.title)+"</h3><p class='module-empty'>تعذر تحميل السجلات: "+esc(res.error.message)+"</p>";return true;}var rows=res.data||[];
 function show(term){var filtered=rows.filter(function(x){return !term||(c.search||[]).some(function(k){return String(x[k]||"").toLowerCase().indexOf(term)>=0;});});var body=filtered.map(function(x){var cells=c.cols.map(function(col){var v=x[col[0]];if(c.map&&c.map[col[0]])v=valueLabel(c.map[col[0]],v);if(col[0]==="published")v=v?"منشور":"مسودة";return "<td>"+esc(v==null?"—":v)+"</td>";}).join("");return "<tr>"+cells+"<td>"+(canWrite?"<div class='module-actions'><button data-edit='"+x.id+"'>تعديل</button>"+(name==="الحسابات"?"":"<button data-del='"+x.id+"'>حذف</button>")+"</div>":"—")+"</td></tr>";}).join("");document.getElementById("allRows").innerHTML=body?"<table><thead><tr>"+c.cols.map(function(z){return "<th>"+esc(z[1])+"</th>";}).join("")+"<th>الإجراءات</th></tr></thead><tbody>"+body+"</tbody></table>":"<div class='module-empty'>لا توجد سجلات.</div>";
-document.querySelectorAll("#allRows [data-edit]").forEach(function(btn){btn.onclick=function(){var item=rows.find(function(x){return String(x.id)===btn.dataset.edit;});modal("تعديل — "+c.title,c.fields,item,async function(data){if(name==="الواجبات"&&teacher())data.teacher_id=window.currentUserProfile.teacher_id;var u=await db.from(c.table).update(data).eq("id",item.id);if(u.error)throw u.error;msg("تم تحديث السجل","success");await generic(name);});};});
+document.querySelectorAll("#allRows [data-edit]").forEach(function(btn){btn.onclick=function(){var item=rows.find(function(x){return String(x.id)===btn.dataset.edit;});modal("تعديل — "+c.title,c.fields,item,async function(data){if(name==="الواجبات"&&teacher())data.teacher_id=window.currentUserProfile.teacher_id;var u=await db.from(c.table).update(data).eq("id",item.id);if(u.error)throw u.error;msg("تم تحديث السجل","success");await generic(name);});bindAssignmentFields(name,item).catch(function(e){msg("تعذر تحميل إسنادات الفصل: "+e.message,"error");});};});
 document.querySelectorAll("#allRows [data-del]").forEach(function(btn){btn.onclick=async function(){var item=rows.find(function(x){return String(x.id)===btn.dataset.del;});if(!confirm("تأكيد حذف السجل؟"))return;var d=await db.from(c.table).delete().eq("id",item.id);if(d.error){msg("تعذر الحذف: "+d.error.message,"error");return;}msg("تم الحذف","success");await generic(name);};});
 }
-show("");var search=document.getElementById("allSearch");if(search)search.oninput=function(){show(search.value.trim().toLowerCase());};var add=document.getElementById("allAdd");if(add)add.onclick=function(){var base={};if(name==="الواجبات"&&teacher())base.teacher_id=window.currentUserProfile.teacher_id;modal("إضافة — "+c.title,c.fields,base,async function(data){if(name==="الواجبات"&&teacher())data.teacher_id=window.currentUserProfile.teacher_id;var ins=await db.from(c.table).insert(data);if(ins.error)throw ins.error;msg("تمت إضافة السجل","success");await generic(name);});};
+show("");var search=document.getElementById("allSearch");if(search)search.oninput=function(){show(search.value.trim().toLowerCase());};var add=document.getElementById("allAdd");if(add)add.onclick=function(){var base={};if(name==="الواجبات"&&teacher())base.teacher_id=window.currentUserProfile.teacher_id;modal("إضافة — "+c.title,c.fields,base,async function(data){if(name==="الواجبات"&&teacher())data.teacher_id=window.currentUserProfile.teacher_id;var ins=await db.from(c.table).insert(data);if(ins.error)throw ins.error;msg("تمت إضافة السجل","success");await generic(name);});bindAssignmentFields(name,null).catch(function(e){msg("تعذر تحميل إسنادات الفصل: "+e.message,"error");});};
 return true;}
 
 async function subjectAssignments(){
