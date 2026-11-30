@@ -1845,7 +1845,7 @@ window.addEventListener("load",function(){ensureStageNav(window.currentUserProfi
 <script id="NAWABEGH_ALL_MODULES">
 (function(){
 "use strict";
-var root=document.getElementById("content"),db=window.supabaseClient;
+var root=document.getElementById("content"),db=(typeof supabaseClient!=="undefined"?supabaseClient:window.supabaseClient);
 if(!root||!db)return;
 var role=function(){return window.currentUserProfile&&window.currentUserProfile.role||"";};
 var admin=function(){return role()==="admin";};
