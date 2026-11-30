@@ -24,6 +24,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Configure PostHog analytics
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+        run: |
+          test -n "$POSTHOG_PROJECT_TOKEN" || { echo "POSTHOG_PROJECT_TOKEN repository variable is missing"; exit 1; }
+          mkdir -p www
+          printf "window.NAWABEGH_POSTHOG_CONFIG = { token: '%s', host: 'https://us.i.posthog.com' };\\n" "$POSTHOG_PROJECT_TOKEN" > www/posthog-config.js
       - name: Sync Capacitor
         run: npx cap sync android
       - name: Build Android APK
