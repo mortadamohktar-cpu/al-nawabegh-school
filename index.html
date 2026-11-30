@@ -1441,7 +1441,7 @@ body:not(.auth-ready) .main {visibility:hidden!important}
     verificationPromise = (async function () {
       const { data, error } = await supabaseClient
         .from("profiles")
-        .select("id, full_name, role")
+        .select("id, full_name, role, phone, teacher_id, student_id, stage_scope")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -2037,7 +2037,63 @@ function bindRelatedFields(name,item){
  if(classEl)classEl.addEventListener("change",function(){oldStudent="";refresh();});
  refresh();
 }
-async function generic(name){var c=configs[name];if(!c)return false;var financeRole=role()==="admin"||role()==="accountant";var canWrite=admin()||((name==="الرسوم الدراسية"||name==="المدفوعات"||name==="المصروفات")&&financeRole)||(name==="الواجبات"&&teacher());if(name==="الحسابات"||name==="أولياء الأمور"){if(!admin()){root.innerHTML="<h3>"+esc(c.title)+"</h3><p class='module-empty'>هذا القسم متاح لمدير النظام فقط.</p>";return true;}}
+async function accountsManagement(){
+ if(!admin()){root.innerHTML="<h3>حسابات المستخدمين</h3><p class='module-empty'>هذا القسم متاح لمدير النظام فقط.</p>";return true;}
+ root.innerHTML="<h3>حسابات المستخدمين والصلاحيات</h3><p class='module-muted'>إنشاء حساب دخول حقيقي وربطه بدور وظيفي أو بسجل طالب أو معلم.</p><div class='module-toolbar'><input id='accountSearch' class='module-search' placeholder='ابحث بالاسم أو البريد أو الدور'><button id='accountAdd' class='module-btn'>إنشاء حساب جديد</button></div><div id='accountRows' class='module-table-wrap'>جارٍ تحميل الحسابات...</div>";
+ var [accountResult,teacherResult,studentResult]=await Promise.all([
+  db.functions.invoke("admin-user-management",{body:{action:"list"}}),
+  db.from("teachers").select("id,full_name").order("full_name"),
+  db.from("students").select("id,full_name,student_number").order("full_name")
+ ]);
+ if(accountResult.error){root.innerHTML="<h3>حسابات المستخدمين</h3><p class='module-empty'>تعذر تحميل الحسابات: "+esc(accountResult.error.message)+"</p>";return true;}
+ if(teacherResult.error||studentResult.error){root.innerHTML="<h3>حسابات المستخدمين</h3><p class='module-empty'>تعذر تحميل سجلات الربط.</p>";return true;}
+ var accounts=accountResult.data.accounts||[],teachers=teacherResult.data||[],students=studentResult.data||[];
+ var roleLabels={admin:"مدير النظام",deputy:"نائب مدير",teacher:"معلم",accountant:"محاسب",parent:"ولي أمر"};
+ var stageLabels={primary:"الابتدائية",intermediate:"المتوسطة"};
+ function draw(term){
+  var q=(term||"").toLowerCase();
+  var filtered=accounts.filter(function(a){return [a.full_name,a.email,a.role,a.phone].join(" ").toLowerCase().includes(q);});
+  var body=filtered.map(function(a){
+   var linked=a.role==="teacher"?(teachers.find(t=>String(t.id)===String(a.teacher_id))||{}).full_name:a.role==="parent"?(students.find(st=>String(st.id)===String(a.student_id))||{}).full_name:"—";
+   return "<tr><td>"+esc(a.full_name)+"</td><td>"+esc(a.email||"—")+"</td><td>"+esc(roleLabels[a.role]||a.role)+"</td><td>"+esc(a.phone||"—")+"</td><td>"+esc(stageLabels[a.stage_scope]||"—")+"</td><td>"+esc(linked||"—")+"</td><td><button class='module-btn secondary' data-account-edit='"+esc(a.id)+"'>تعديل البيانات</button></td></tr>";
+  }).join("");
+  document.getElementById("accountRows").innerHTML=body?"<table><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الهاتف</th><th>المرحلة</th><th>الربط</th><th>الإجراء</th></tr></thead><tbody>"+body+"</tbody></table>":"<div class='module-empty'>لا توجد حسابات مطابقة.</div>";
+  document.querySelectorAll("[data-account-edit]").forEach(function(btn){btn.onclick=function(){
+   var a=accounts.find(x=>String(x.id)===btn.dataset.accountEdit);
+   var fields=[{name:"full_name",label:"الاسم الكامل",required:true},{name:"phone",label:"الهاتف"},{name:"stage_scope",label:"نطاق المرحلة",type:"select",options:[{value:"primary",label:"الابتدائية"},{value:"intermediate",label:"المتوسطة"}]}];
+   modal("تعديل بيانات الحساب",fields,a,async function(data){
+    var update={full_name:data.full_name,phone:data.phone,stage_scope:data.stage_scope};
+    var saved=await db.from("profiles").update(update).eq("id",a.id);
+    if(saved.error)throw saved.error;
+    msg("تم تحديث بيانات الحساب","success");
+    await accountsManagement();
+   });
+  };});
+ }
+ draw("");var search=document.getElementById("accountSearch");search.oninput=function(){draw(search.value.trim());};
+ document.getElementById("accountAdd").onclick=async function(){
+  var fields=[
+   {name:"full_name",label:"الاسم الكامل",required:true},
+   {name:"email",label:"البريد الإلكتروني",type:"email",required:true},
+   {name:"password",label:"كلمة المرور (10 أحرف على الأقل)",type:"password",required:true},
+   {name:"role",label:"الدور",type:"select",required:true,options:[{value:"admin",label:"مدير النظام"},{value:"deputy",label:"نائب مدير"},{value:"teacher",label:"معلم"},{value:"accountant",label:"محاسب"},{value:"parent",label:"ولي أمر"}]},
+   {name:"phone",label:"رقم الهاتف"},
+   {name:"stage_scope",label:"نطاق المرحلة",type:"select",options:[{value:"primary",label:"الابتدائية"},{value:"intermediate",label:"المتوسطة"}]},
+   {name:"teacher_id",label:"سجل المعلم (مطلوب للمعلم)",type:"select",options:teachers.map(t=>({value:t.id,label:t.full_name}))},
+   {name:"student_id",label:"الطالب المرتبط (مطلوب لولي الأمر)",type:"select",options:students.map(st=>({value:st.id,label:st.full_name+(st.student_number?" — "+st.student_number:"")}))}
+  ];
+  modal("إنشاء حساب دخول جديد",fields,null,async function(data){
+   var payload={action:"create",full_name:data.full_name,email:data.email,password:data.password,role:data.role,phone:data.phone,stage_scope:data.stage_scope,teacher_id:data.teacher_id,student_id:data.student_id};
+   var created=await db.functions.invoke("admin-user-management",{body:payload});
+   if(created.error)throw new Error(created.error.message||"تعذر إنشاء الحساب.");
+   if(created.data&&created.data.error)throw new Error(created.data.error);
+   msg("تم إنشاء حساب الدخول وربطه بالملف الوظيفي","success");
+   await accountsManagement();
+  });
+ };
+ return true;
+}
+async function generic(name){if(name==="الحسابات")return await accountsManagement();var c=configs[name];if(!c)return false;var financeRole=role()==="admin"||role()==="accountant";var canWrite=admin()||((name==="الرسوم الدراسية"||name==="المدفوعات"||name==="المصروفات")&&financeRole)||(name==="الواجبات"&&teacher());if(name==="الحسابات"||name==="أولياء الأمور"){if(!admin()){root.innerHTML="<h3>"+esc(c.title)+"</h3><p class='module-empty'>هذا القسم متاح لمدير النظام فقط.</p>";return true;}}
 if(name==="الواجبات"&&teacher()&&!window.currentUserProfile.teacher_id){root.innerHTML="<h3>الواجبات</h3><p class='module-empty'>حساب المعلم غير مرتبط بسجل معلم. راجع مدير النظام.</p>";return true;}
 root.innerHTML="<h3>"+esc(c.title)+"</h3><div class='module-toolbar'><input id='allSearch' class='module-search' placeholder='بحث في السجلات'><div>"+(canWrite&&name!=="الحسابات"?"<button id='allAdd' class='module-btn'>إضافة جديد</button>":"")+"</div></div><div id='allRows' class='module-table-wrap'>جارٍ تحميل البيانات...</div>";
 var optionMap={student_id:"students",class_id:"classes",subject_id:"subjects",teacher_id:"teachers",term_id:"school_terms",fee_id:"financial_fees"};c.fields.forEach(function(f){if(f.type==="select"&&optionMap[f.name])f.options=opts(optionMap[f.name],f.name==="term_id"?function(x){return x.term_name+" — "+x.school_year;}:null);});
