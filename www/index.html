@@ -1803,7 +1803,10 @@ function openModule(name,button){
  document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");if(window.innerWidth<=650){var side=document.getElementById("sidebar"),ov=document.getElementById("overlay");if(side)side.classList.remove("open");if(ov)ov.classList.remove("show");}return true;
 }
 window.openSection=function(name,button){if(openModule(name,button))return;var stats=document.getElementById("dashboardStats"),welcome=document.getElementById("welcomeSection"),ann=document.getElementById("dashboardAnnouncements"),mods=document.querySelector(".modules");[stats,welcome,ann,mods].forEach(function(x){if(x)x.style.display="none";});document.querySelectorAll(".section-heading").forEach(function(x){x.style.display="none";});content.innerHTML="<h3>قسم "+esc(name)+"</h3><p>سيتم ربط هذا القسم بعد استكمال وحداته.</p>";document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");if(window.innerWidth<=650){document.getElementById("sidebar").classList.remove("open");document.getElementById("overlay").classList.remove("show");}};
-window.addEventListener("load",function(){var nav=document.querySelector(".menu");if(nav&&!document.getElementById("stageAccessNav")&&isAdmin()){var btn=document.createElement("button");btn.id="stageAccessNav";btn.innerHTML="<span>🔐</span> صلاحيات المراحل";btn.onclick=function(){window.openSection("صلاحيات المراحل",btn);};nav.appendChild(btn);}});
+function ensureStageNav(profile){var nav=document.querySelector(".menu");if(nav&&profile&&profile.role==="admin"&&!document.getElementById("stageAccessNav")){var btn=document.createElement("button");btn.id="stageAccessNav";btn.innerHTML="<span>🔐</span> صلاحيات المراحل";btn.onclick=function(){window.openSection("صلاحيات المراحل",btn);};nav.appendChild(btn);}}
+var previousInit=window.initAdminDashboard;
+window.initAdminDashboard=function(profile){if(previousInit)previousInit(profile);ensureStageNav(profile);};
+window.addEventListener("load",function(){ensureStageNav(window.currentUserProfile);});
 })();
 </script>
 
