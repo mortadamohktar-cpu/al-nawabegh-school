@@ -1677,5 +1677,135 @@ window.loadDashboardAnnouncements = async function () {
 };
 </script>
 
+<style id="NAWABEGH_MODULE_STYLES">
+#content .module-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}
+#content .module-search{flex:1;min-width:180px;max-width:360px;padding:11px 13px;border:1px solid #e7dce0;border-radius:11px;background:#fff;font:inherit}
+#content .module-btn{border:0;border-radius:11px;padding:11px 16px;background:#a65d70;color:#fff;font:inherit;font-weight:700}
+#content .module-btn.secondary{background:#f8edf0;color:#814354;border:1px solid #ecdde2}
+#content .module-btn.danger{background:#a83e4d}
+#content .module-table-wrap{width:100%;overflow-x:auto;border:1px solid #eee5e8;border-radius:13px;background:#fff}
+#content table{width:100%;border-collapse:collapse;min-width:560px}
+#content th,#content td{padding:12px 10px;text-align:right;border-bottom:1px solid #f0eaec;font-size:13px;white-space:nowrap}
+#content th{background:#fbf6f7;color:#814354;font-weight:800}
+#content tr:last-child td{border-bottom:0}
+#content .module-actions{display:flex;gap:6px}
+#content .module-actions button{border:1px solid #eadde1;background:#fff;color:#814354;border-radius:8px;padding:7px 9px;font:inherit}
+#content .module-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#content .module-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:13px;font-weight:700;color:#55464b}
+#content .module-field input,#content .module-field select{width:100%;min-width:0;padding:11px;border:1px solid #e7dce0;border-radius:10px;background:#fff;font:inherit;color:#38343a}
+#content .module-modal{position:fixed;inset:0;z-index:999999;background:#21151b77;display:flex;align-items:center;justify-content:center;padding:15px}
+#content .module-modal-card{width:min(100%,560px);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 70px #0003}
+#content .module-modal-card h3{margin-top:0;color:#814354}
+#content .module-muted{color:#888;font-size:12px;line-height:1.8}
+#content .module-empty{padding:24px;text-align:center;color:#888}
+#content .module-tag{display:inline-block;padding:4px 9px;border-radius:20px;background:#f8edf0;color:#814354;font-size:12px}
+@media(max-width:520px){#content .module-form-grid{grid-template-columns:1fr}#content{padding:15px!important}}
+</style>
+<script id="NAWABEGH_DATA_MODULES">
+(function(){
+"use strict";
+var content=document.getElementById("content");
+if(!content||!window.supabaseClient){return;}
+var currentSection="";
+var cache={students:[],classes:[],teachers:[],profiles:[]};
+var stageLabels={primary:"الابتدائية",intermediate:"المتوسطة"};
+function esc(v){return window.escapeHtml(String(v==null?"":v));}
+function isAdmin(){return !!(window.currentUserProfile&&window.currentUserProfile.role==="admin");}
+function isDeputy(){return !!(window.currentUserProfile&&window.currentUserProfile.role==="deputy");}
+function canReadStudents(){var r=window.currentUserProfile&&window.currentUserProfile.role;return ["admin","deputy","accountant","parent"].indexOf(r)>=0;}
+function notify(msg,type){if(window.showToast)window.showToast(msg,type||"info");else alert(msg);}
+function setLoading(title){content.innerHTML="<h3>"+esc(title)+"</h3><div class='module-empty'>جارٍ تحميل البيانات...</div>";}
+function stageName(v){return stageLabels[v]||"غير مصنفة";}
+function toolbar(title,placeholder,buttonText,buttonAction){return "<h3>"+esc(title)+"</h3><div class='module-toolbar'><input id='moduleSearch' class='module-search' type='search' placeholder='"+esc(placeholder)+"' aria-label='بحث'><div>"+(buttonText&&isAdmin()?"<button class='module-btn' id='moduleAdd'>"+esc(buttonText)+"</button>":"")+"</div></div><div id='moduleRows'></div>";}
+function bindSearch(render){var el=document.getElementById("moduleSearch");if(el)el.addEventListener("input",function(){render(el.value.trim().toLowerCase());});}
+function table(headers,rows){return "<div class='module-table-wrap'><table><thead><tr>"+headers.map(function(h){return "<th>"+h+"</th>";}).join("")+"</tr></thead><tbody>"+(rows||"")+"</tbody></table></div>";}
+function modal(title,fields,values,saveFn){
+ var old=document.getElementById("moduleModal");if(old)old.remove();
+ var html="<div class='module-modal' id='moduleModal'><div class='module-modal-card' role='dialog' aria-modal='true'><h3>"+esc(title)+"</h3><form id='moduleForm'>"+fields+"<div style='display:flex;gap:8px;justify-content:flex-start;margin-top:14px'><button class='module-btn' type='submit'>حفظ</button><button class='module-btn secondary' type='button' id='moduleCancel'>إلغاء</button></div></form></div></div>";
+ content.insertAdjacentHTML("beforeend",html);
+ document.getElementById("moduleCancel").onclick=function(){document.getElementById("moduleModal").remove();};
+ document.getElementById("moduleForm").onsubmit=async function(e){e.preventDefault();var btn=this.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="جارٍ الحفظ...";try{await saveFn(new FormData(this));document.getElementById("moduleModal").remove();}catch(err){notify(err.message||"تعذر الحفظ","error");btn.disabled=false;btn.textContent="حفظ";}};
+}
+function field(label,name,value,required,type){return "<label class='module-field'>"+esc(label)+"<input name='"+esc(name)+"' type='"+(type||"text")+"' value='"+esc(value||"")+"' "+(required?"required":"")+"></label>";}
+function selectField(label,name,options,value,required){return "<label class='module-field'>"+esc(label)+"<select name='"+esc(name)+"' "+(required?"required":"")+">"+options.map(function(o){return "<option value='"+esc(o.value)+"' "+(String(o.value)===String(value==null?"":value)?"selected":"")+">"+esc(o.label)+"</option>";}).join("")+"</select></label>";}
+async function getClasses(){var r=await supabaseClient.from("classes").select("id,name,grade_level,stage").order("name");if(r.error)throw r.error;cache.classes=r.data||[];return cache.classes;}
+async function loadStudents(){
+ if(!canReadStudents()){content.innerHTML="<h3>إدارة الطلاب</h3><p class='module-empty'>لا تملك صلاحية عرض بيانات الطلاب.</p>";return;}
+ setLoading("إدارة الطلاب");
+ try{
+  var result=await supabaseClient.from("students").select("id,full_name,student_number,class_id,guardian_name,guardian_phone,classes(name,stage)").order("full_name");
+  if(result.error)throw result.error;cache.students=result.data||[];
+  var classes=await getClasses().catch(function(){return [];});
+  content.innerHTML=toolbar("إدارة الطلاب","ابحث بالاسم أو الرقم أو الفصل","إضافة طالب");
+  function draw(term){var rows=cache.students.filter(function(x){return [x.full_name,x.student_number,x.guardian_name,x.guardian_phone,x.classes&&x.classes.name].join(" ").toLowerCase().indexOf(term||"")>=0;}).map(function(x){return "<tr><td>"+esc(x.full_name)+"</td><td>"+esc(x.student_number||"—")+"</td><td>"+esc(x.classes&&x.classes.name||"—")+"</td><td>"+esc(x.guardian_name||"—")+"</td><td>"+esc(x.guardian_phone||"—")+"</td><td>"+(isAdmin()?"<div class='module-actions'><button data-edit='"+x.id+"'>تعديل</button><button data-delete='"+x.id+"'>حذف</button></div>":"—")+"</td></tr>";}).join("");
+   document.getElementById("moduleRows").innerHTML=rows?table(["اسم الطالب","رقم الطالب","الفصل","ولي الأمر","الهاتف","الإجراءات"],rows):"<div class='module-empty'>لا توجد سجلات مطابقة.</div>";
+   document.querySelectorAll("[data-edit]").forEach(function(b){b.onclick=function(){studentForm(Number(b.dataset.edit));};});
+   document.querySelectorAll("[data-delete]").forEach(function(b){b.onclick=function(){deleteStudent(Number(b.dataset.delete));};});
+  }
+  draw("");bindSearch(draw);
+  var add=document.getElementById("moduleAdd");if(add)add.onclick=function(){studentForm(null);};
+ }catch(e){content.innerHTML="<h3>إدارة الطلاب</h3><p class='module-empty'>تعذر تحميل الطلاب: "+esc(e.message)+"</p>";}
+}
+async function studentForm(id){
+ var item=id?cache.students.find(function(x){return x.id===id;}):null;var classes=cache.classes.length?cache.classes:await getClasses().catch(function(){return [];});
+ var opts=[{value:"",label:"بدون فصل"}].concat(classes.map(function(c){return {value:c.id,label:c.name+" — "+stageName(c.stage)};}));
+ var fields="<div class='module-form-grid'>"+field("اسم الطالب","full_name",item&&item.full_name,true)+field("رقم الطالب","student_number",item&&item.student_number,false)+selectField("الفصل","class_id",opts,item&&item.class_id,false)+field("اسم ولي الأمر","guardian_name",item&&item.guardian_name,false)+field("هاتف ولي الأمر","guardian_phone",item&&item.guardian_phone,false,"tel")+"</div>";
+ modal(id?"تعديل بيانات الطالب":"إضافة طالب",fields,null,async function(fd){
+  var data={full_name:String(fd.get("full_name")||"").trim(),student_number:String(fd.get("student_number")||"").trim()||null,class_id:fd.get("class_id")?Number(fd.get("class_id")):null,guardian_name:String(fd.get("guardian_name")||"").trim()||null,guardian_phone:String(fd.get("guardian_phone")||"").trim()||null};
+  if(!data.full_name)throw new Error("اسم الطالب مطلوب.");
+  var q=id?supabaseClient.from("students").update(data).eq("id",id):supabaseClient.from("students").insert(data);
+  var r=await q;if(r.error)throw r.error;notify(id?"تم تحديث بيانات الطالب":"تمت إضافة الطالب","success");await loadStudents();
+ });
+}
+async function deleteStudent(id){var item=cache.students.find(function(x){return x.id===id;});if(!item||!confirm("هل تريد حذف الطالب "+item.full_name+"؟"))return;var r=await supabaseClient.from("students").delete().eq("id",id);if(r.error){notify("تعذر الحذف. قد توجد سجلات مرتبطة بالطالب. "+r.error.message,"error");return;}notify("تم حذف الطالب","success");await loadStudents();}
+async function loadClasses(){
+ setLoading("الفصول الدراسية");
+ try{await getClasses();content.innerHTML=toolbar("الفصول الدراسية","ابحث باسم الفصل أو الصف","إضافة فصل");
+ function draw(term){var rows=cache.classes.filter(function(x){return [x.name,x.grade_level,stageName(x.stage)].join(" ").toLowerCase().indexOf(term||"")>=0;}).map(function(x){return "<tr><td>"+esc(x.name)+"</td><td>"+esc(x.grade_level||"—")+"</td><td><span class='module-tag'>"+stageName(x.stage)+"</span></td><td>"+(isAdmin()?"<div class='module-actions'><button data-edit-class='"+x.id+"'>تعديل</button><button data-delete-class='"+x.id+"'>حذف</button></div>":"—")+"</td></tr>";}).join("");document.getElementById("moduleRows").innerHTML=rows?table(["اسم الفصل","الصف","المرحلة","الإجراءات"],rows):"<div class='module-empty'>لا توجد فصول مسجلة.</div>";
+ document.querySelectorAll("[data-edit-class]").forEach(function(b){b.onclick=function(){classForm(Number(b.dataset.editClass));};});
+ document.querySelectorAll("[data-delete-class]").forEach(function(b){b.onclick=function(){deleteClass(Number(b.dataset.deleteClass));};});}
+ draw("");bindSearch(draw);var add=document.getElementById("moduleAdd");if(add)add.onclick=function(){classForm(null);};
+ }catch(e){content.innerHTML="<h3>الفصول الدراسية</h3><p class='module-empty'>تعذر تحميل الفصول: "+esc(e.message)+"</p>";}
+}
+function classForm(id){var item=id?cache.classes.find(function(x){return x.id===id;}):null;var fields="<div class='module-form-grid'>"+field("اسم الفصل","name",item&&item.name,true)+field("الصف الدراسي","grade_level",item&&item.grade_level,false)+selectField("المرحلة","stage",[{value:"primary",label:"الابتدائية"},{value:"intermediate",label:"المتوسطة"}],item&&item.stage||"primary",true)+"</div>";
+ modal(id?"تعديل الفصل":"إضافة فصل",fields,null,async function(fd){var data={name:String(fd.get("name")||"").trim(),grade_level:String(fd.get("grade_level")||"").trim()||null,stage:fd.get("stage")};if(!data.name)throw new Error("اسم الفصل مطلوب.");var r=id?await supabaseClient.from("classes").update(data).eq("id",id):await supabaseClient.from("classes").insert(data);if(r.error)throw r.error;notify(id?"تم تحديث الفصل":"تمت إضافة الفصل","success");await loadClasses();});
+}
+async function deleteClass(id){var item=cache.classes.find(function(x){return x.id===id;});if(!item||!confirm("حذف الفصل "+item.name+"؟"))return;var r=await supabaseClient.from("classes").delete().eq("id",id);if(r.error){notify("تعذر حذف الفصل لوجود سجلات مرتبطة به. "+r.error.message,"error");return;}notify("تم حذف الفصل","success");await loadClasses();}
+async function loadTeachers(){
+ setLoading("إدارة المعلمين");
+ try{var r=await supabaseClient.from("teachers").select("id,full_name,phone,email").order("full_name");if(r.error)throw r.error;cache.teachers=r.data||[];var links=await supabaseClient.from("teacher_stages").select("teacher_id,stage");var linkData=links.error?[]:(links.data||[]);content.innerHTML=toolbar("إدارة المعلمين","ابحث باسم المعلم أو الهاتف","إضافة معلم");
+ function draw(term){var rows=cache.teachers.filter(function(t){return [t.full_name,t.phone,t.email].join(" ").toLowerCase().indexOf(term||"")>=0;}).map(function(t){var stages=linkData.filter(function(l){return l.teacher_id===t.id;}).map(function(l){return stageName(l.stage);}).join("، ")||"غير محددة";return "<tr><td>"+esc(t.full_name)+"</td><td>"+esc(t.phone||"—")+"</td><td>"+esc(t.email||"—")+"</td><td>"+esc(stages)+"</td><td>"+(isAdmin()?"<div class='module-actions'><button data-edit-teacher='"+t.id+"'>تعديل</button><button data-delete-teacher='"+t.id+"'>حذف</button></div>":"—")+"</td></tr>";}).join("");document.getElementById("moduleRows").innerHTML=rows?table(["اسم المعلم","الهاتف","البريد","المراحل","الإجراءات"],rows):"<div class='module-empty'>لا توجد بيانات معلمين.</div>";
+ document.querySelectorAll("[data-edit-teacher]").forEach(function(b){b.onclick=function(){teacherForm(Number(b.dataset.editTeacher),linkData);};});document.querySelectorAll("[data-delete-teacher]").forEach(function(b){b.onclick=function(){deleteTeacher(Number(b.dataset.deleteTeacher));};});}
+ draw("");bindSearch(draw);var add=document.getElementById("moduleAdd");if(add)add.onclick=function(){teacherForm(null,linkData);};
+ }catch(e){content.innerHTML="<h3>إدارة المعلمين</h3><p class='module-empty'>تعذر تحميل المعلمين: "+esc(e.message)+"</p>";}
+}
+function teacherForm(id,links){var item=id?cache.teachers.find(function(t){return t.id===id;}):null;var current=links.filter(function(l){return l.teacher_id===id;}).map(function(l){return l.stage;});var fields="<div class='module-form-grid'>"+field("اسم المعلم","full_name",item&&item.full_name,true)+field("رقم الهاتف","phone",item&&item.phone,false,"tel")+field("البريد الإلكتروني","email",item&&item.email,false,"email")+"</div><div class='module-field'>المراحل التي يدرس بها<label><input type='checkbox' name='primary' "+(current.indexOf("primary")>=0?"checked":"")+"> الابتدائية</label><label><input type='checkbox' name='intermediate' "+(current.indexOf("intermediate")>=0?"checked":"")+"> المتوسطة</label></div>";
+ modal(id?"تعديل بيانات المعلم":"إضافة معلم",fields,null,async function(fd){var data={full_name:String(fd.get("full_name")||"").trim(),phone:String(fd.get("phone")||"").trim()||null,email:String(fd.get("email")||"").trim()||null};if(!data.full_name)throw new Error("اسم المعلم مطلوب.");var res=id?await supabaseClient.from("teachers").update(data).eq("id",id).select("id").single():await supabaseClient.from("teachers").insert(data).select("id").single();if(res.error)throw res.error;var teacherId=id||res.data.id;var del=await supabaseClient.from("teacher_stages").delete().eq("teacher_id",teacherId);if(del.error)throw del.error;var stageRows=["primary","intermediate"].filter(function(v){return fd.get(v)!==null;}).map(function(v){return {teacher_id:teacherId,stage:v};});if(stageRows.length){var ins=await supabaseClient.from("teacher_stages").insert(stageRows);if(ins.error)throw ins.error;}notify(id?"تم تحديث المعلم ومراحله":"تمت إضافة المعلم وربطه بمراحله","success");await loadTeachers();});
+}
+async function deleteTeacher(id){var t=cache.teachers.find(function(x){return x.id===id;});if(!t||!confirm("حذف المعلم "+t.full_name+"؟"))return;var r=await supabaseClient.from("teachers").delete().eq("id",id);if(r.error){notify("تعذر حذف المعلم لوجود ارتباطات بحساب أو واجبات. "+r.error.message,"error");return;}notify("تم حذف المعلم","success");await loadTeachers();}
+async function loadStageSupervisors(){
+ if(!isAdmin()){content.innerHTML="<h3>صلاحيات المراحل</h3><p class='module-empty'>هذه الشاشة متاحة لمدير النظام فقط.</p>";return;}
+ setLoading("صلاحيات مشرفي المراحل");
+ try{var r=await supabaseClient.from("profiles").select("id,full_name,role,stage_scope").order("full_name");if(r.error)throw r.error;cache.profiles=r.data||[];var deputies=cache.profiles.filter(function(p){return p.role==="deputy";});content.innerHTML="<h3>صلاحيات مشرفي المراحل</h3><p class='module-muted'>حدد المرحلة لكل حساب نائب مدير. الحساب الذي لم تُحدد له مرحلة لا يرى بيانات الطلاب أو الفصول أو المعلمين.</p><div id='moduleRows'></div>";
+ var rows=deputies.map(function(p){return "<tr><td>"+esc(p.full_name)+"</td><td>"+esc(p.role)+"</td><td><select data-scope='"+esc(p.id)+"' style='padding:8px;border:1px solid #e7dce0;border-radius:8px'><option value=''>غير محددة</option><option value='primary' "+(p.stage_scope==="primary"?"selected":"")+">الابتدائية</option><option value='intermediate' "+(p.stage_scope==="intermediate"?"selected":"")+">المتوسطة</option></select></td><td><button class='module-btn secondary' data-save-scope='"+esc(p.id)+"'>حفظ</button></td></tr>";}).join("");
+ document.getElementById("moduleRows").innerHTML=deputies.length?table(["اسم المستخدم","الدور","نطاق المرحلة","الإجراء"],rows):"<div class='module-empty'>لا توجد حسابات بنائب مدير. أنشئ الحساب أولاً من إدارة المستخدمين.</div>";
+ document.querySelectorAll("[data-save-scope]").forEach(function(b){b.onclick=async function(){var id=b.dataset.saveScope;var sel=document.querySelector("[data-scope='"+id+"']");var value=sel.value||null;b.disabled=true;var u=await supabaseClient.from("profiles").update({stage_scope:value}).eq("id",id);b.disabled=false;if(u.error){notify("تعذر حفظ نطاق المرحلة: "+u.error.message,"error");return;}notify("تم تحديث نطاق المرحلة","success");};});
+ }catch(e){content.innerHTML="<h3>صلاحيات المراحل</h3><p class='module-empty'>تعذر تحميل الحسابات: "+esc(e.message)+"</p>";}
+}
+function openModule(name,button){
+ currentSection=name;
+ var dashboard=["الرئيسية","إدارة الطلاب","الطلاب","إدارة المعلمين","المعلمون","الفصول الدراسية","الفصول","صلاحيات المراحل"];
+ if(dashboard.indexOf(name)<0)return false;
+ var stats=document.getElementById("dashboardStats"),welcome=document.getElementById("welcomeSection"),ann=document.getElementById("dashboardAnnouncements"),mods=document.querySelector(".modules");
+ var headings=document.querySelectorAll(".section-heading");
+ if(name==="الرئيسية"){[stats,welcome,ann,mods].forEach(function(x){if(x)x.style.display="";});headings.forEach(function(x){x.style.display="";});content.innerHTML="<h3>مرحباً بك في لوحة التحكم</h3><p>اختر أحد أقسام النظام للبدء.</p>";if(window.loadDashboardStats)window.loadDashboardStats(false);}
+ else{[stats,welcome,ann,mods].forEach(function(x){if(x)x.style.display="none";});headings.forEach(function(x){x.style.display="none";});if(name==="إدارة الطلاب"||name==="الطلاب")loadStudents();else if(name==="إدارة المعلمين"||name==="المعلمون")loadTeachers();else if(name==="الفصول الدراسية"||name==="الفصول")loadClasses();else loadStageSupervisors();}
+ document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");if(window.innerWidth<=650){var side=document.getElementById("sidebar"),ov=document.getElementById("overlay");if(side)side.classList.remove("open");if(ov)ov.classList.remove("show");}return true;
+}
+window.openSection=function(name,button){if(openModule(name,button))return;var stats=document.getElementById("dashboardStats"),welcome=document.getElementById("welcomeSection"),ann=document.getElementById("dashboardAnnouncements"),mods=document.querySelector(".modules");[stats,welcome,ann,mods].forEach(function(x){if(x)x.style.display="none";});document.querySelectorAll(".section-heading").forEach(function(x){x.style.display="none";});content.innerHTML="<h3>قسم "+esc(name)+"</h3><p>سيتم ربط هذا القسم بعد استكمال وحداته.</p>";document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");if(window.innerWidth<=650){document.getElementById("sidebar").classList.remove("open");document.getElementById("overlay").classList.remove("show");}};
+window.addEventListener("load",function(){var nav=document.querySelector(".menu");if(nav&&!document.getElementById("stageAccessNav")&&isAdmin()){var btn=document.createElement("button");btn.id="stageAccessNav";btn.innerHTML="<span>🔐</span> صلاحيات المراحل";btn.onclick=function(){window.openSection("صلاحيات المراحل",btn);};nav.appendChild(btn);}});
+})();
+</script>
+
 </body>
 </html>
