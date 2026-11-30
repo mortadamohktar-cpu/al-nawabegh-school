@@ -1952,7 +1952,7 @@ window.addEventListener("load",function(){ensureTermsNav();ensureFinanceNav();})
             return loaded ? value : value + " (stub)";
           };
           instance.people.toString = function () { return instance.toString(1) + ".people (stub)"; };
-          var methods = "init capture identify alias people.set people.set_once people.unset people.increment people.append people.remove people.group reset set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException register register_once unregister getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags on onFeatureFlags onSessionId".split(" ");
+          var methods = "capture identify alias people.set people.set_once people.unset people.increment people.append people.remove people.group reset set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException register register_once unregister getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags on onFeatureFlags onSessionId".split(" ");
           for (var i = 0; i < methods.length; i++) stub(instance, methods[i]);
           posthog._i.push([token, options, name]);
         };
