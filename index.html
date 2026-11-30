@@ -1916,5 +1916,28 @@ var oldInit=window.initAdminDashboard;window.initAdminDashboard=function(profile
 window.addEventListener("load",function(){ensureTermsNav();ensureFinanceNav();});ensureTermsNav();ensureFinanceNav();
 })();
 </script>
+
+    <!-- PostHog configuration is generated during deployment from GitHub Actions variables -->
+    <script src="./posthog-config.js"></script>
+    <script>
+      (function () {
+        var config = window.NAWABEGH_POSTHOG_CONFIG;
+        if (!config || !config.token || !window.posthog) return;
+
+        window.posthog.init(config.token, {
+          api_host: config.host,
+          defaults: "2026-08-30",
+          autocapture: false,
+          capture_pageview: false,
+          capture_pageleave: false,
+          disable_session_recording: true,
+          logs: { captureConsoleLogs: false }
+        });
+
+        window.addEventListener("load", function () {
+          window.posthog.capture("school_app_loaded");
+        }, { once: true });
+      })();
+    </script>
 </body>
 </html>
