@@ -1327,27 +1327,58 @@ body:not(.auth-ready) .main {visibility:hidden!important}
     }
   }
 
+  let verificationPromise = null;
+  let verificationUserId = null;
+
   async function verifyUser(user) {
     if (!user) {
+      verificationPromise = null;
+      verificationUserId = null;
+      window.currentUserProfile = null;
       showLogin();
       return;
     }
 
-    const { data, error } = await supabaseClient
-      .from("profiles")
-      .select("id, full_name, role")
-      .eq("id", user.id)
-      .single();
-
-    const allowedRoles = ["admin", "deputy", "teacher", "accountant", "parent"];
-
-    if (error || !data || !allowedRoles.includes(data.role)) {
-      await supabaseClient.auth.signOut();
-      showLogin("هذا الحساب غير مسجل في النظام أو لم تُحدد له صلاحية. راجع مدير المدرسة.");
-      return;
+    // Prevent the manual sign-in flow and Supabase auth listener from
+    // racing each other and displaying contradictory login states.
+    if (verificationPromise && verificationUserId === user.id) {
+      return verificationPromise;
     }
 
-    showDashboard(data);
+    verificationUserId = user.id;
+    verificationPromise = (async function () {
+      const { data, error } = await supabaseClient
+        .from("profiles")
+        .select("id, full_name, role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Profile lookup failed:", error);
+        showLogin("تم التحقق من كلمة المرور، لكن تعذرت قراءة صلاحية الحساب. تحقق من اتصال الإنترنت أو إعدادات صلاحيات قاعدة البيانات ثم أعد المحاولة.");
+        return;
+      }
+
+      if (!data) {
+        showLogin("بيانات الدخول صحيحة، لكن لا يوجد ملف صلاحيات لهذا الحساب. يجب على مدير المدرسة إضافة الحساب إلى جدول المستخدمين وتحديد دوره.");
+        return;
+      }
+
+      const allowedRoles = ["admin", "deputy", "teacher", "accountant", "parent"];
+      if (!allowedRoles.includes(data.role)) {
+        showLogin("الحساب موجود، لكن دوره غير معتمد في النظام. راجع مدير المدرسة لتصحيح الصلاحية.");
+        return;
+      }
+
+      window.currentUserProfile = data;
+      showDashboard(data);
+    })();
+
+    try {
+      await verificationPromise;
+    } finally {
+      verificationPromise = null;
+    }
   }
 
   form.addEventListener("submit", async function (event) {
