@@ -2056,9 +2056,10 @@ async function accountsManagement(){
   var filtered=accounts.filter(function(a){return [a.full_name,a.email,a.role,a.phone].join(" ").toLowerCase().includes(q);});
   var body=filtered.map(function(a){
    var linked=a.role==="teacher"?(teachers.find(t=>String(t.id)===String(a.teacher_id))||{}).full_name:a.role==="parent"?(students.find(st=>String(st.id)===String(a.student_id))||{}).full_name:"—";
-   return "<tr><td>"+esc(a.full_name)+"</td><td>"+esc(a.email||"—")+"</td><td>"+esc(roleLabels[a.role]||a.role)+"</td><td>"+esc(a.phone||"—")+"</td><td>"+esc(stageLabels[a.stage_scope]||"—")+"</td><td>"+esc(linked||"—")+"</td><td><button class='module-btn secondary' data-account-edit='"+esc(a.id)+"'>تعديل البيانات</button></td></tr>";
+   var disabled=!!(a.banned_until&&new Date(a.banned_until).getTime()>Date.now());
+   return "<tr><td>"+esc(a.full_name)+"</td><td>"+esc(a.email||"—")+"</td><td>"+esc(roleLabels[a.role]||a.role)+"</td><td>"+esc(a.phone||"—")+"</td><td>"+esc(stageLabels[a.stage_scope]||"—")+"</td><td>"+esc(linked||"—")+"</td><td>"+(disabled?"<span class='module-tag'>موقوف</span>":"<span class='module-tag'>نشط</span>")+"</td><td><div class='module-actions'><button class='module-btn secondary' data-account-edit='"+esc(a.id)+"'>تعديل</button><button class='module-btn secondary' data-account-password='"+esc(a.id)+"'>كلمة المرور</button><button class='module-btn secondary' data-account-status='"+esc(a.id)+"' data-disabled='"+(disabled?"true":"false")+"'>"+(disabled?"تفعيل":"إيقاف")+"</button></div></td></tr>";
   }).join("");
-  document.getElementById("accountRows").innerHTML=body?"<table><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الهاتف</th><th>المرحلة</th><th>الربط</th><th>الإجراء</th></tr></thead><tbody>"+body+"</tbody></table>":"<div class='module-empty'>لا توجد حسابات مطابقة.</div>";
+  document.getElementById("accountRows").innerHTML=body?"<table><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الهاتف</th><th>المرحلة</th><th>الربط</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>"+body+"</tbody></table>":"<div class='module-empty'>لا توجد حسابات مطابقة.</div>";
   document.querySelectorAll("[data-account-edit]").forEach(function(btn){btn.onclick=function(){
    var a=accounts.find(x=>String(x.id)===btn.dataset.accountEdit);
    var fields=[{name:"full_name",label:"الاسم الكامل",required:true},{name:"phone",label:"الهاتف"},{name:"stage_scope",label:"نطاق المرحلة",type:"select",options:[{value:"primary",label:"الابتدائية"},{value:"intermediate",label:"المتوسطة"}]}];
@@ -2069,6 +2070,26 @@ async function accountsManagement(){
     msg("تم تحديث بيانات الحساب","success");
     await accountsManagement();
    });
+  };});
+  document.querySelectorAll("[data-account-password]").forEach(function(btn){btn.onclick=function(){
+   var a=accounts.find(x=>String(x.id)===btn.dataset.accountPassword);if(!a)return;
+   modal("تغيير كلمة مرور: "+a.full_name,[{name:"password",label:"كلمة المرور الجديدة (10 أحرف على الأقل)",type:"password",required:true}],null,async function(data){
+    if(String(data.password||"").length<10)throw new Error("كلمة المرور يجب ألا تقل عن 10 أحرف.");
+    var result=await db.functions.invoke("admin-user-management",{body:{action:"set_password",user_id:a.id,password:data.password}});
+    if(result.error)throw new Error(result.error.message||"تعذر تغيير كلمة المرور.");
+    if(result.data&&result.data.error)throw new Error(result.data.error);
+    msg("تم تغيير كلمة المرور بنجاح","success");
+   });
+  };});
+  document.querySelectorAll("[data-account-status]").forEach(function(btn){btn.onclick=async function(){
+   var a=accounts.find(x=>String(x.id)===btn.dataset.accountStatus);if(!a)return;
+   var disable=btn.dataset.disabled!=="true";
+   if(!confirm((disable?"إيقاف":"تفعيل")+" حساب "+a.full_name+"؟"))return;
+   btn.disabled=true;
+   var result=await db.functions.invoke("admin-user-management",{body:{action:"set_status",user_id:a.id,disabled:disable}});
+   if(result.error||result.data&&result.data.error){btn.disabled=false;msg("تعذر تحديث حالة الحساب: "+(result.data&&result.data.error||result.error.message),"error");return;}
+   msg(disable?"تم إيقاف الحساب":"تم تفعيل الحساب","success");
+   await accountsManagement();
   };});
  }
  draw("");var search=document.getElementById("accountSearch");search.oninput=function(){draw(search.value.trim());};
