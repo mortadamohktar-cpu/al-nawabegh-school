@@ -2166,8 +2166,7 @@ async function fetchData(){
  var q=await Promise.all([
  db.from("classes").select("id,name,stage").eq("stage",state.stage).order("name"),
  db.from("subjects").select("id,name").order("name"),
- db.from("teachers").select("id,full_name").order("full_name"),
- db.from("class_subjects").select("id,class_id,subject_id,subjects(name)").in("class_id",[])
+ db.from("teachers").select("id,full_name").order("full_name")
  ]);
  if(q[0].error||q[1].error||q[2].error)throw (q[0].error||q[1].error||q[2].error);
  state.classes=q[0].data||[];state.subjects=q[1].data||[];state.teachers=q[2].data||[];
