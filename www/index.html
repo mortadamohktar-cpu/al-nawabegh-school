@@ -2238,10 +2238,19 @@ function render(){
  document.getElementById("ttGenerate").onclick=generate;
  if(state.timetable){document.getElementById("ttClass").onchange=function(){state.selectedClass=this.value;drawEditor();};document.getElementById("ttDay").onchange=function(){state.selectedDay=this.value;drawEditor();};document.getElementById("ttSaveDay").onclick=saveDay;drawEditor();}
 }
+function addClockMinutes(clock,minutes){var parts=String(clock||"07:30").split(":").map(Number),total=parts[0]*60+parts[1]+minutes;total=((total%1440)+1440)%1440;return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
+function periodClock(period){var start=state.settings.start_time||"07:30",duration=Number(state.settings.period_minutes||40);for(var n=1;n<period;n++){start=addClockMinutes(start,duration);if(n===4)start=addClockMinutes(start,Number(state.settings.breakfast_minutes||20));if(n===7)start=addClockMinutes(start,Number(state.settings.prayer_minutes||15));}return {start:start,end:addClockMinutes(start,duration)};}
 function drawEditor(){
  var el=document.getElementById("ttEditor");if(!el)return;
- var c=state.selectedClass,d=Number(state.selectedDay),html="<div class='module-table-wrap'><table><thead><tr><th>الحصة</th><th>المادة والمعلم</th></tr></thead><tbody>";
- for(var p=1;p<=8;p++){var breakLabel=p===5?" — بعد فسحة الفطور":p===8?" — صلاة الظهر":"";if(p===8){html+="<tr><td>الحصة 8"+esc(breakLabel)+"</td><td><b>صلاة الظهر (فترة ثابتة لا تُسند لمادة أو معلم)</b></td></tr>";continue;}var old=state.entries.find(function(e){return String(e.class_id)===String(c)&&e.weekday===d&&e.period_no===p;});var val=old?old.class_subject_id+":"+old.teacher_id:"";html+="<tr><td>الحصة "+p+esc(breakLabel)+"</td><td><select data-period='"+p+"'><option value=''>— بدون حصة —</option>"+subjectOptions(c,val)+"</select></td></tr>";}
+ var c=state.selectedClass,d=Number(state.selectedDay),html="<div class='module-table-wrap'><table><thead><tr><th>الفترة</th><th>الوقت</th><th>المادة والمعلم</th></tr></thead><tbody>";
+ for(var p=1;p<=8;p++){
+  var win=periodClock(p);
+  if(p===8){html+="<tr><td>الحصة 8 — صلاة الظهر</td><td>"+win.start+" – "+win.end+"</td><td><b>صلاة الظهر (فترة ثابتة لا تُسند لمادة أو معلم)</b></td></tr>";continue;}
+  var old=state.entries.find(function(e){return String(e.class_id)===String(c)&&e.weekday===d&&e.period_no===p;});
+  var val=old?old.class_subject_id+":"+old.teacher_id:"";
+  html+="<tr><td>الحصة "+p+"</td><td>"+win.start+" – "+win.end+"</td><td><select data-period='"+p+"'><option value=''>— بدون حصة —</option>"+subjectOptions(c,val)+"</select></td></tr>";
+  if(p===4||p===7){var mins=p===4?Number(state.settings.breakfast_minutes||20):Number(state.settings.prayer_minutes||15),breakStart=win.end,breakEnd=addClockMinutes(breakStart,mins);html+="<tr class='timetable-break'><td colspan='3'><b>"+(p===4?"فسحة الفطور":"فسحة الصلاة")+"</b> — "+breakStart+" – "+breakEnd+"</td></tr>";}
+ }
  el.innerHTML=html+"</tbody></table></div>";
 }
 async function load(){try{await fetchData();render();}catch(e){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>تعذر تحميل البيانات: "+esc(e.message)+"</p>";}}
