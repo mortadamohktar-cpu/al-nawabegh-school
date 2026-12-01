@@ -12,6 +12,43 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Validate app scripts and synchronized web assets
+        run: |
+          cmp -s index.html www/index.html || { echo "index.html and www/index.html are out of sync"; exit 1; }
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.parts=[]
+                  self.current=None
+                  self.external=False
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower()=="script":
+                      attrs=dict(attrs)
+                      self.external="src" in attrs
+                      self.current=[] if not self.external else None
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower()=="script" and self.current is not None:
+                      self.parts.append("".join(self.current))
+                      self.current=None
+          parser=Scripts()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          scripts=[s for s in parser.parts if s.strip()]
+          if not scripts:
+              raise SystemExit("No inline scripts were found")
+          out=Path("/tmp/nawabegh-inline-scripts")
+          out.mkdir(exist_ok=True)
+          for i, script in enumerate(scripts, 1):
+              (out/f"script-{i}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline scripts for syntax validation")
+          PY
+          for script in /tmp/nawabegh-inline-scripts/*.js; do node --check "$script"; done
+          echo "All inline scripts passed syntax validation."
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
