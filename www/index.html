@@ -2231,13 +2231,16 @@ async function generate(){
  var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return cs.class_id===c.id;}).forEach(function(cs){state.links.filter(function(l){return l.class_subject_id===cs.id;}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:l.teacher_id});});});});
  var daysToUse=[0,1,2,3,4],result=[],success=false;
  for(var attempt=0;attempt<30&&!success;attempt++){
-  var draft=[],failed=false,teacherUsed={};
+  var draft=[],failed=false,subjectLoad={};
+  state.classes.forEach(function(cl){subjectLoad[cl.id]={};});
   for(var di=0;di<5&&!failed;di++)for(var p=1;p<=8&&!failed;p++){
    var order=shuffle(state.classes.slice()),used={};
    for(var ci=0;ci<order.length;ci++){
     var cl=order[ci],choices=shuffle(classChoices[cl.id].slice()).filter(function(x){return !used[x.t];});
     if(!choices.length){failed=true;break;}
-    var pick=choices[0];used[pick.t]=true;draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:pick.t});
+    var least=Math.min.apply(null,choices.map(function(x){return subjectLoad[cl.id][x.cs]||0;}));
+    choices=choices.filter(function(x){return (subjectLoad[cl.id][x.cs]||0)===least;});
+    var pick=choices[0];used[pick.t]=true;subjectLoad[cl.id][pick.cs]=(subjectLoad[cl.id][pick.cs]||0)+1;draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:pick.t});
    }
   }
   if(!failed){result=draft;success=true;}
