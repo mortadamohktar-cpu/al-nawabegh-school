@@ -714,6 +714,113 @@ footer{border-top:1px solid var(--line)!important;color:#968b90!important}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
+
+      /* ABO ASER PRO — tactile plush icon finish */
+      .menu button > span:first-child,
+      .card-icon,
+      .module .icon {
+        position: relative;
+        isolation: isolate;
+        border: 1px solid rgba(201, 163, 74, .42);
+        border-radius: 16px;
+        color: #78364d;
+        background-color: #f8f0e9;
+        background-image:
+          radial-gradient(circle at 27% 22%, rgba(255,255,255,.98), transparent 48%),
+          radial-gradient(circle at 75% 82%, rgba(166,93,112,.16), transparent 55%),
+          linear-gradient(145deg, #fffaf3, #ead9d1);
+        box-shadow:
+          inset 2px 2px 5px rgba(255,255,255,.95),
+          inset -3px -4px 7px rgba(84,37,54,.12),
+          0 4px 9px rgba(84,37,54,.12);
+        text-shadow: 0 1px 1px rgba(255,255,255,.9);
+        transition: transform .28s ease, box-shadow .28s ease, filter .28s ease;
+      }
+      .menu button > span:first-child {
+        display: inline-flex;
+        width: 38px;
+        height: 38px;
+        align-items: center;
+        justify-content: center;
+        margin-inline-end: 8px;
+        font-size: 19px;
+        flex: 0 0 38px;
+      }
+      .card-icon {
+        display: inline-flex;
+        width: 54px;
+        height: 54px;
+        align-items: center;
+        justify-content: center;
+        font-size: 27px;
+        overflow: hidden;
+      }
+      .module .icon {
+        display: inline-flex;
+        width: 58px;
+        height: 58px;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 12px;
+        padding: 0;
+        font-size: 27px;
+        overflow: hidden;
+      }
+      .menu button > span:first-child::after,
+      .card-icon::after,
+      .module .icon::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background-image: radial-gradient(rgba(201,163,74,.34) .7px, transparent .9px);
+        background-size: 7px 7px;
+        opacity: .28;
+        pointer-events: none;
+      }
+      .menu button:hover > span:first-child,
+      .menu button.active > span:first-child,
+      .card:hover .card-icon,
+      .module:hover .icon {
+        transform: translateY(-2px) scale(1.055);
+        box-shadow:
+          inset 2px 2px 5px rgba(255,255,255,.98),
+          inset -3px -4px 7px rgba(84,37,54,.1),
+          0 7px 14px rgba(84,37,54,.2),
+          0 0 0 2px rgba(201,163,74,.12);
+        filter: saturate(1.08);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .menu button > span:first-child,
+        .card-icon,
+        .module .icon { transition: none !important; }
+      }
+
+
+      /* Tactile icon interaction + keyboard accessibility */
+      .menu button:focus-visible > span:first-child,
+      .card:focus-visible .card-icon,
+      .module:focus-visible .icon {
+        outline: 2px solid #c9a34a;
+        outline-offset: 3px;
+      }
+      .menu button:active > span:first-child,
+      .card:active .card-icon,
+      .module:active .icon {
+        transform: translateY(1px) scale(.98);
+        box-shadow:
+          inset 3px 3px 6px rgba(84,37,54,.13),
+          inset -2px -2px 5px rgba(255,255,255,.9),
+          0 1px 3px rgba(84,37,54,.12);
+      }
+      .menu button > span:first-child,
+      .card-icon,
+      .module .icon {
+        -webkit-tap-highlight-color: transparent;
+        background-blend-mode: screen, normal, normal;
+      }
+
 </style>
 
 <style id="NAWABEGH_AUTH_GATE">
