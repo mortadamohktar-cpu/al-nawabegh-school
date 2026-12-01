@@ -797,6 +797,30 @@ footer{border-top:1px solid var(--line)!important;color:#968b90!important}
         .module .icon { transition: none !important; }
       }
 
+
+      /* Tactile icon interaction + keyboard accessibility */
+      .menu button:focus-visible > span:first-child,
+      .card:focus-visible .card-icon,
+      .module:focus-visible .icon {
+        outline: 2px solid #c9a34a;
+        outline-offset: 3px;
+      }
+      .menu button:active > span:first-child,
+      .card:active .card-icon,
+      .module:active .icon {
+        transform: translateY(1px) scale(.98);
+        box-shadow:
+          inset 3px 3px 6px rgba(84,37,54,.13),
+          inset -2px -2px 5px rgba(255,255,255,.9),
+          0 1px 3px rgba(84,37,54,.12);
+      }
+      .menu button > span:first-child,
+      .card-icon,
+      .module .icon {
+        -webkit-tap-highlight-color: transparent;
+        background-blend-mode: screen, normal, normal;
+      }
+
 </style>
 
 <style id="NAWABEGH_AUTH_GATE">
