@@ -2324,8 +2324,15 @@ async function open(){
  await load();
 }
 function addNav(){
- var nav=document.querySelector(".menu");if(!nav||!["admin","deputy"].includes(role())||document.getElementById("timetableNav"))return;
- var btn=document.createElement("button");btn.id="timetableNav";btn.innerHTML="<span>🗓️</span> إدارة جداول الحصص";btn.onclick=function(){window.openSection("إدارة جداول الحصص",btn);};nav.appendChild(btn);
+ if(!["admin","deputy"].includes(role()))return;
+ var nav=document.querySelector(".menu");
+ if(nav&&!document.getElementById("timetableNav")){
+  var btn=document.createElement("button");btn.id="timetableNav";btn.innerHTML="<span>🗓️</span> إدارة جداول الحصص";btn.onclick=function(){window.openSection("إدارة جداول الحصص",btn);};nav.appendChild(btn);
+ }
+ var modules=document.querySelector(".modules");
+ if(modules&&!document.getElementById("timetableModuleCard")){
+  var card=document.createElement("button");card.type="button";card.className="module";card.id="timetableModuleCard";card.innerHTML="<span class='icon'>🗓️</span>إدارة جداول الحصص";card.onclick=function(){window.openSection("إدارة جداول الحصص",card);};modules.appendChild(card);
+ }
 }
 var previous=window.openSection;
 window.openSection=function(name,button){if(name==="إدارة جداول الحصص"){open().catch(function(e){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>"+esc(e.message)+"</p>";});document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");["dashboardStats","welcomeSection","dashboardAnnouncements"].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display="none";});var mods=document.querySelector(".modules");if(mods)mods.style.display="none";document.querySelectorAll(".section-heading").forEach(function(x){x.style.display="none";});return;}if(previous)return previous(name,button);};
