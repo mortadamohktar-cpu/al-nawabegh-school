@@ -2110,18 +2110,48 @@ show("");var search=document.getElementById("allSearch");if(search)search.oninpu
 return true;}
 
 async function subjectAssignments(){
- if(!admin()){root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-empty'>هذه الشاشة متاحة لمدير النظام فقط.</p>";return true;}
- root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-muted'>اربط المادة بالفصل ثم عيّن المعلم المسؤول عنها. لن يظهر المعلم إلا إذا كان مسجلاً في مرحلة الفصل.</p><div class='module-form-grid'><label class='module-field'>الفصل<select id='assignClass'><option value=''>اختر الفصل</option></select></label><label class='module-field'>المادة<select id='assignSubject'><option value=''>اختر المادة</option></select></label><label class='module-field'>المعلم<select id='assignTeacher'><option value=''>اختر المعلم</option></select></label></div><div class='module-toolbar'><button class='module-btn' id='saveSubjectAssignment'>حفظ الإسناد</button></div><div id='assignmentRows' class='module-table-wrap'>جارٍ تحميل الإسنادات...</div>";
- var classes=cache.classes||[],subjects=cache.subjects||[],teachers=cache.teachers||[];
+ var profile=window.currentUserProfile||{},isDeputy=deputy(),stageScope=profile.stage_scope||"";
+ if(!admin()&&(!isDeputy||!stageScope)){root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-empty'>هذه الشاشة متاحة للمدير ونائب المدير المحدد نطاق مرحلته فقط.</p>";return true;}
+ root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-muted'>اختر الفصل والمادة والمعلم. يظهر للمدير جميع الفصول، بينما يرى نائب المدير فصول مرحلته فقط. يجب أن يكون المعلم مسجلاً في المرحلة نفسها.</p><div class='module-form-grid'><label class='module-field'>الفصل<select id='assignClass'><option value=''>اختر الفصل</option></select></label><label class='module-field'>المادة<select id='assignSubject'><option value=''>اختر المادة</option></select></label><label class='module-field'>المعلم<select id='assignTeacher'><option value=''>اختر المعلم</option></select></label></div><div class='module-toolbar'><button class='module-btn' id='saveSubjectAssignment'>حفظ الإسناد</button></div><div id='assignmentSummary' class='module-muted'></div><div id='assignmentRows' class='module-table-wrap'>جارٍ تحميل الإسنادات...</div>";
+ var allClasses=cache.classes||[],classes=isDeputy?allClasses.filter(c=>c.stage===stageScope):allClasses,subjects=cache.subjects||[],teachers=cache.teachers||[];
  var [classSubjects,teacherLinks,stages]=await Promise.all([get("class_subjects","id,class_id,subject_id"),get("teacher_class_subjects","teacher_id,class_subject_id"),get("teacher_stages","teacher_id,stage")]);
+ classSubjects=classSubjects.filter(cs=>classes.some(c=>String(c.id)===String(cs.class_id)));
  var cSel=document.getElementById("assignClass"),sSel=document.getElementById("assignSubject"),tSel=document.getElementById("assignTeacher");
-
- cSel.innerHTML="<option value=''>اختر الفصل</option>"+classes.map(c=>"<option value='"+esc(c.id)+"'>"+esc(c.name)+" — "+esc(c.stage==="primary"?"ابتدائي":c.stage==="intermediate"?"متوسط":"غير محدد")+"</option>").join("");
- function refreshSubjects(){var c=classes.find(x=>String(x.id)===cSel.value);sSel.innerHTML="<option value=''>اختر المادة</option>"+subjects.map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.name)+"</option>").join("");tSel.innerHTML="<option value=''>اختر المعلم</option>"+teachers.filter(t=>stages.some(z=>String(z.teacher_id)===String(t.id)&&(!c||z.stage===c.stage))).map(t=>"<option value='"+esc(t.id)+"'>"+esc(t.full_name)+"</option>").join("");}
- cSel.onchange=refreshSubjects;refreshSubjects();
- function draw(){var rows=classSubjects.map(cs=>{var c=classes.find(x=>String(x.id)===String(cs.class_id)),sub=subjects.find(x=>String(x.id)===String(cs.subject_id));var names=teacherLinks.filter(l=>String(l.class_subject_id)===String(cs.id)).map(l=>{var t=teachers.find(x=>String(x.id)===String(l.teacher_id));return t?t.full_name:"";}).filter(Boolean).join("، ");return "<tr><td>"+esc(c?c.name:"—")+"</td><td>"+esc(sub?sub.name:"—")+"</td><td>"+esc(names||"لم يعيّن")+"</td></tr>";}).join("");document.getElementById("assignmentRows").innerHTML=rows?"<table><thead><tr><th>الفصل</th><th>المادة</th><th>المعلم المسؤول</th></tr></thead><tbody>"+rows+"</tbody></table>":"<div class='module-empty'>لا توجد إسنادات بعد.</div>";}
+ cSel.innerHTML="<option value=''>اختر الفصل</option>"+classes.map(c=>"<option value='"+esc(c.id)+"'>"+esc(c.name)+" — "+esc(c.stage==="primary"?"ابتدائي":"متوسط")+"</option>").join("");
+ function refreshChoices(){
+  var c=classes.find(x=>String(x.id)===String(cSel.value));
+  var allowedSubjects=c?subjects.filter(sub=>classSubjects.some(cs=>String(cs.class_id)===String(c.id)&&String(cs.subject_id)===String(sub.id))):[];
+  sSel.innerHTML="<option value=''>اختر المادة</option>"+allowedSubjects.map(x=>"<option value='"+esc(x.id)+"'>"+esc(x.name)+"</option>").join("");
+  var eligible=teachers.filter(t=>c&&stages.some(z=>String(z.teacher_id)===String(t.id)&&z.stage===c.stage));
+  tSel.innerHTML="<option value=''>اختر المعلم</option>"+eligible.map(t=>"<option value='"+esc(t.id)+"'>"+esc(t.full_name)+"</option>").join("");
+ }
+ cSel.onchange=refreshChoices;refreshChoices();
+ function draw(){
+  var rows=classSubjects.map(cs=>{
+   var c=classes.find(x=>String(x.id)===String(cs.class_id)),sub=subjects.find(x=>String(x.id)===String(cs.subject_id));
+   var assigned=teacherLinks.filter(l=>String(l.class_subject_id)===String(cs.id)).map(l=>{var t=teachers.find(x=>String(x.id)===String(l.teacher_id));return t?t.full_name:"";}).filter(Boolean);
+   return "<tr><td>"+esc(c?c.name:"—")+"</td><td>"+esc(sub?sub.name:"—")+"</td><td>"+esc(assigned.join("، ")||"لم يعيّن")+"</td></tr>";
+  }).join("");
+  var total=classSubjects.length,done=classSubjects.filter(cs=>teacherLinks.some(l=>String(l.class_subject_id)===String(cs.id))).length;
+  document.getElementById("assignmentSummary").textContent="إسنادات المواد للفصول: "+done+" من "+total+" — غير المسندة: "+(total-done);
+  document.getElementById("assignmentRows").innerHTML=rows?"<table><thead><tr><th>الفصل</th><th>المادة</th><th>المعلم المسؤول</th></tr></thead><tbody>"+rows+"</tbody></table>":"<div class='module-empty'>لا توجد مواد مرتبطة بفصول هذه المرحلة.</div>";
+ }
  draw();
- document.getElementById("saveSubjectAssignment").onclick=async function(){var classId=cSel.value,subjectId=sSel.value,teacherId=tSel.value;if(!classId||!subjectId||!teacherId){msg("اختر الفصل والمادة والمعلم أولاً.","warning");return;}var btn=this;btn.disabled=true;try{var cs=classSubjects.find(x=>String(x.class_id)===classId&&String(x.subject_id)===subjectId);if(!cs){var ins=await db.from("class_subjects").insert({class_id:Number(classId),subject_id:Number(subjectId)}).select("id,class_id,subject_id").single();if(ins.error)throw ins.error;cs=ins.data;classSubjects.push(cs);}var link=await db.from("teacher_class_subjects").upsert({teacher_id:Number(teacherId),class_subject_id:cs.id},{onConflict:"teacher_id,class_subject_id"});if(link.error)throw link.error;var found=teacherLinks.some(l=>String(l.teacher_id)===teacherId&&String(l.class_subject_id)===String(cs.id));if(!found)teacherLinks.push({teacher_id:Number(teacherId),class_subject_id:cs.id});draw();msg("تم حفظ إسناد المادة للمعلم والفصل.","success");}catch(e){msg("تعذر حفظ الإسناد: "+e.message,"error");}finally{btn.disabled=false;}};
+ document.getElementById("saveSubjectAssignment").onclick=async function(){
+  var classId=cSel.value,subjectId=sSel.value,teacherId=tSel.value,c=classes.find(x=>String(x.id)===String(classId)),t=teachers.find(x=>String(x.id)===String(teacherId));
+  if(!c||!subjectId||!t){msg("اختر الفصل والمادة والمعلم أولاً.","warning");return;}
+  if(!stages.some(z=>String(z.teacher_id)===String(t.id)&&z.stage===c.stage)){msg("هذا المعلم غير مسجل في مرحلة الفصل المحدد.","error");return;}
+  var btn=this;btn.disabled=true;
+  try{
+   var cs=classSubjects.find(x=>String(x.class_id)===String(classId)&&String(x.subject_id)===String(subjectId));
+   if(!cs){var ins=await db.from("class_subjects").insert({class_id:Number(classId),subject_id:Number(subjectId)}).select("id,class_id,subject_id").single();if(ins.error)throw ins.error;cs=ins.data;classSubjects.push(cs);}
+   var link=await db.from("teacher_class_subjects").upsert({teacher_id:Number(teacherId),class_subject_id:cs.id},{onConflict:"teacher_id,class_subject_id"});
+   if(link.error)throw link.error;
+   if(!teacherLinks.some(l=>String(l.teacher_id)===String(teacherId)&&String(l.class_subject_id)===String(cs.id)))teacherLinks.push({teacher_id:Number(teacherId),class_subject_id:cs.id});
+   draw();msg("تم حفظ إسناد المادة للمعلم والفصل.","success");
+  }catch(e){msg("تعذر حفظ الإسناد: "+e.message,"error");}
+  finally{btn.disabled=false;}
+ };
  return true;
 }
 async function financialHome(){
