@@ -2147,6 +2147,127 @@ window.addEventListener("load",function(){ensureTermsNav();ensureFinanceNav();en
 })();
 </script>
 
+
+<script id="NAWABEGH_TIMETABLE_MODULE">
+(function(){
+"use strict";
+var db=window.supabaseClient||((typeof supabaseClient!=="undefined")?supabaseClient:null);
+if(!db)return;
+var root=document.getElementById("content");
+var role=function(){return window.currentUserProfile&&window.currentUserProfile.role||"";};
+var profile=function(){return window.currentUserProfile||{};};
+var allowed=function(stage){return role()==="admin"||(role()==="deputy"&&profile().stage_scope===stage);};
+var esc=function(v){return window.escapeHtml?window.escapeHtml(String(v==null?"":v)):String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
+var say=function(t,k){if(window.showToast)window.showToast(t,k||"info");else alert(t);};
+var days=[{v:0,n:"الأحد"},{v:1,n:"الإثنين"},{v:2,n:"الثلاثاء"},{v:3,n:"الأربعاء"},{v:4,n:"الخميس"}];
+var state={stage:"primary",year:"2026-2027",timetable:null,classes:[],subjects:[],teachers:[],classSubjects:[],links:[],entries:[],selectedClass:"",selectedDay:"0",settings:null};
+function opts(arr,valFn,labelFn,selected){return arr.map(function(x){var v=valFn(x);return "<option value='"+esc(v)+"' "+(String(v)===String(selected)?"selected":"")+">"+esc(labelFn(x))+"</option>";}).join("");}
+async function fetchData(){
+ var q=await Promise.all([
+ db.from("classes").select("id,name,stage").eq("stage",state.stage).order("name"),
+ db.from("subjects").select("id,name").order("name"),
+ db.from("teachers").select("id,full_name").order("full_name"),
+ db.from("class_subjects").select("id,class_id,subject_id,subjects(name)").in("class_id",[])
+ ]);
+ if(q[0].error||q[1].error||q[2].error)throw (q[0].error||q[1].error||q[2].error);
+ state.classes=q[0].data||[];state.subjects=q[1].data||[];state.teachers=q[2].data||[];
+ var ids=state.classes.map(function(c){return c.id;});
+ if(ids.length){var cs=await db.from("class_subjects").select("id,class_id,subject_id,subjects(name)").in("class_id",ids);if(cs.error)throw cs.error;state.classSubjects=cs.data||[];var links=await db.from("teacher_class_subjects").select("teacher_id,class_subject_id").in("class_subject_id",state.classSubjects.map(function(x){return x.id;}));if(links.error)throw links.error;state.links=links.data||[];}else{state.classSubjects=[];state.links=[];}
+ var set=await db.from("timetable_settings").select("*").eq("stage",state.stage).maybeSingle();if(set.error)throw set.error;state.settings=set.data;
+ var tt=await db.from("timetables").select("*").eq("stage",state.stage).eq("school_year",state.year).maybeSingle();if(tt.error)throw tt.error;state.timetable=tt.data;
+ state.entries=[];
+ if(state.timetable){var en=await db.from("timetable_entries").select("id,class_id,weekday,period_no,class_subject_id,teacher_id").eq("timetable_id",state.timetable.id);if(en.error)throw en.error;state.entries=en.data||[];}
+ if(!state.selectedClass&&state.classes.length)state.selectedClass=String(state.classes[0].id);
+}
+function subjectOptions(classId,selected){
+ var rows=state.classSubjects.filter(function(x){return String(x.class_id)===String(classId);});
+ return rows.map(function(cs){var sub=cs.subjects&&cs.subjects.name||state.subjects.find(function(s){return s.id===cs.subject_id;})?.name||"مادة";var ts=state.links.filter(function(l){return String(l.class_subject_id)===String(cs.id);}).map(function(l){return state.teachers.find(function(t){return String(t.id)===String(l.teacher_id);});}).filter(Boolean);return "<optgroup label='"+esc(sub)+"'>"+ts.map(function(t){return "<option value='"+esc(cs.id+":"+t.id)+"' "+(String(cs.id+":"+t.id)===String(selected)?"selected":"")+">"+esc(t.full_name)+"</option>";}).join("")+"</optgroup>";}).join("");
+}
+function render(){
+ var deputyStage=profile().stage_scope;
+ var stageOptions=(role()==="admin"?[{v:"primary",n:"المرحلة الابتدائية"},{v:"intermediate",n:"المرحلة المتوسطة"}]:[{v:deputyStage,n:deputyStage==="primary"?"المرحلة الابتدائية":"المرحلة المتوسطة"}]);
+ root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-muted'>ثماني حصص يومياً، فسحة الفطور بعد الرابعة، وفسحة الصلاة بعد السابعة. يمنع النظام تعارض المعلم أو الفصل في الوقت نفسه.</p>"+
+ "<div class='module-form-grid'><label class='module-field'>المرحلة<select id='ttStage'>"+stageOptions.map(function(x){return "<option value='"+x.v+"' "+(x.v===state.stage?"selected":"")+">"+x.n+"</option>";}).join("")+"</select></label><label class='module-field'>العام الدراسي<input id='ttYear' value='"+esc(state.year)+"'></label><label class='module-field'>بداية اليوم<input id='ttStart' type='time' value='"+esc(state.settings.start_time||"07:30")+"'></label><label class='module-field'>مدة الحصة بالدقائق<input id='ttDuration' type='number' min='20' max='90' value='"+esc(state.settings.period_minutes||40)+"'></label><label class='module-field'>فسحة الفطور بالدقائق<input id='ttBreakfast' type='number' min='5' max='60' value='"+esc(state.settings.breakfast_minutes||20)+"'></label><label class='module-field'>فسحة الصلاة بالدقائق<input id='ttPrayer' type='number' min='5' max='45' value='"+esc(state.settings.prayer_minutes||15)+"'></label></div>"+
+ "<div class='module-toolbar'><button class='module-btn' id='ttSaveSettings'>حفظ الأوقات</button><button class='module-btn' id='ttCreate'>"+(state.timetable?"تحديث بيانات الجدول":"إنشاء جدول العام الدراسي")+"</button><button class='module-btn' id='ttGenerate'>تكوين جدول عشوائي</button></div>"+
+ "<div class='module-card'><b>الفسح الثابتة</b><p>بعد الحصة الرابعة: فسحة الفطور — بعد الحصة السابعة: فسحة الصلاة — الحصة الثامنة: صلاة الظهر.</p><p class='module-muted'>عدد الفصول: "+state.classes.length+" — إسنادات المعلمين المتاحة: "+state.links.length+" — حصص محفوظة: "+state.entries.length+"</p></div>"+
+ (state.timetable?"<div class='module-form-grid'><label class='module-field'>الفصل<select id='ttClass'>"+opts(state.classes,function(x){return x.id;},function(x){return x.name;},state.selectedClass)+"</select></label><label class='module-field'>اليوم<select id='ttDay'>"+opts(days,function(x){return x.v;},function(x){return x.n;},state.selectedDay)+"</select></label></div><div id='ttEditor'></div><div class='module-toolbar'><button class='module-btn' id='ttSaveDay'>حفظ تعديلات اليوم</button></div>":"<p class='module-empty'>أنشئ جدول العام الدراسي أولاً.</p>");
+ document.getElementById("ttStage").onchange=function(){state.stage=this.value;state.selectedClass="";load();};
+ document.getElementById("ttYear").onchange=function(){state.year=this.value.trim();};
+ document.getElementById("ttSaveSettings").onclick=saveSettings;
+ document.getElementById("ttCreate").onclick=createTimetable;
+ document.getElementById("ttGenerate").onclick=generate;
+ if(state.timetable){document.getElementById("ttClass").onchange=function(){state.selectedClass=this.value;drawEditor();};document.getElementById("ttDay").onchange=function(){state.selectedDay=this.value;drawEditor();};document.getElementById("ttSaveDay").onclick=saveDay;drawEditor();}
+}
+function drawEditor(){
+ var el=document.getElementById("ttEditor");if(!el)return;
+ var c=state.selectedClass,d=Number(state.selectedDay),html="<div class='module-table-wrap'><table><thead><tr><th>الحصة</th><th>المادة والمعلم</th></tr></thead><tbody>";
+ for(var p=1;p<=8;p++){var old=state.entries.find(function(e){return String(e.class_id)===String(c)&&e.weekday===d&&e.period_no===p;});var val=old?old.class_subject_id+":"+old.teacher_id:"";var breakLabel=p===5?" — بعد فسحة الفطور":p===8?" — صلاة الظهر":"";html+="<tr><td>الحصة "+p+esc(breakLabel)+"</td><td><select data-period='"+p+"'><option value=''>— بدون حصة —</option>"+subjectOptions(c,val)+"</select></td></tr>";}
+ el.innerHTML=html+"</tbody></table></div>";
+}
+async function load(){try{await fetchData();render();}catch(e){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>تعذر تحميل البيانات: "+esc(e.message)+"</p>";}}
+async function saveSettings(){
+ if(!allowed(state.stage)){say("لا تملك صلاحية تعديل إعدادات هذه المرحلة.","error");return;}
+ var row={stage:state.stage,school_days:[0,1,2,3,4],periods_per_day:8,breakfast_after:4,prayer_after:7,start_time:document.getElementById("ttStart").value,period_minutes:Number(document.getElementById("ttDuration").value),breakfast_minutes:Number(document.getElementById("ttBreakfast").value),prayer_minutes:Number(document.getElementById("ttPrayer").value),updated_at:new Date().toISOString()};
+ var r=await db.from("timetable_settings").upsert(row,{onConflict:"stage"});if(r.error){say(r.error.message,"error");return;}say("تم حفظ أوقات الجدول.","success");await load();
+}
+async function createTimetable(){
+ if(!allowed(state.stage)){say("لا تملك صلاحية إنشاء جدول لهذه المرحلة.","error");return;}
+ if(!state.year){say("أدخل العام الدراسي.","warning");return;}
+ var r=await db.from("timetables").upsert({stage:state.stage,school_year:state.year,title:"جدول "+(state.stage==="primary"?"الابتدائي":"المتوسط")+" "+state.year,updated_by:profile().id},{onConflict:"stage,school_year"}).select("*").single();
+ if(r.error){say(r.error.message,"error");return;}say("تم إنشاء الجدول. يمكنك الآن التعديل أو التوليد.","success");await load();
+}
+async function saveDay(){
+ if(!state.timetable||!allowed(state.stage))return;
+ var c=Number(state.selectedClass),d=Number(state.selectedDay),sels=Array.from(document.querySelectorAll("#ttEditor select[data-period]"));
+ var changes=sels.map(function(s){var p=Number(s.dataset.period),parts=s.value?s.value.split(":"):null;return {p:p,cs:parts?Number(parts[0]):null,t:parts?Number(parts[1]):null};});
+ try{
+  for(var i=0;i<changes.length;i++){var x=changes[i],old=state.entries.find(function(e){return e.class_id===c&&e.weekday===d&&e.period_no===x.p;});if(old){var del=await db.from("timetable_entries").delete().eq("id",old.id);if(del.error)throw del.error;}if(x.cs){var ins=await db.from("timetable_entries").insert({timetable_id:state.timetable.id,class_id:c,weekday:d,period_no:x.p,class_subject_id:x.cs,teacher_id:x.t});if(ins.error)throw ins.error;}}
+  say("تم حفظ تعديلات اليوم. أي تعارض سيمنعه النظام تلقائياً.","success");await load();
+ }catch(e){say("لم يكتمل الحفظ بسبب تعارض أو إسناد غير صحيح: "+e.message,"error");await load();}
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+async function generate(){
+ if(!allowed(state.stage)){say("التوليد متاح للمدير ونائب المرحلة فقط.","error");return;}
+ if(!state.timetable){say("أنشئ الجدول أولاً.","warning");return;}
+ var missing=state.classes.filter(function(c){return !state.classSubjects.some(function(cs){return cs.class_id===c.id&&state.links.some(function(l){return l.class_subject_id===cs.id;});});});
+ if(missing.length){say("لا يمكن إكمال التوليد: توجد فصول بلا معلمين مسندين. عددها "+missing.length+"؛ أكمل إسناد المواد والمعلمين أولاً.","warning");return;}
+ var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return cs.class_id===c.id;}).forEach(function(cs){state.links.filter(function(l){return l.class_subject_id===cs.id;}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:l.teacher_id});});});});
+ var daysToUse=[0,1,2,3,4],result=[],success=false;
+ for(var attempt=0;attempt<30&&!success;attempt++){
+  var draft=[],failed=false,teacherUsed={};
+  for(var di=0;di<5&&!failed;di++)for(var p=1;p<=8&&!failed;p++){
+   var order=shuffle(state.classes.slice()),used={};
+   for(var ci=0;ci<order.length;ci++){
+    var cl=order[ci],choices=shuffle(classChoices[cl.id].slice()).filter(function(x){return !used[x.t];});
+    if(!choices.length){failed=true;break;}
+    var pick=choices[0];used[pick.t]=true;draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:pick.t});
+   }
+  }
+  if(!failed){result=draft;success=true;}
+ }
+ if(!success){say("تعذر تكوين جدول كامل دون تعارض. راجع عدد المعلمين والإسنادات؛ قد لا يتوفر عدد كافٍ من المعلمين في بعض الفترات.","error");return;}
+ if(!confirm("سيتم استبدال جميع حصص هذه المرحلة في هذا الجدول بجدول عشوائي جديد. هل تريد المتابعة؟"))return;
+ var del=await db.from("timetable_entries").delete().eq("timetable_id",state.timetable.id);if(del.error){say(del.error.message,"error");return;}
+ for(var i=0;i<result.length;i+=400){var ins=await db.from("timetable_entries").insert(result.slice(i,i+400));if(ins.error){say("تعذر حفظ التوليد: "+ins.error.message,"error");await load();return;}}
+ say("تم تكوين الجدول عشوائياً دون تعارضات: "+result.length+" حصة.","success");await load();
+}
+async function open(){
+ if(!["admin","deputy"].includes(role())){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>هذه الوحدة متاحة للمدير ونائب المدير فقط.</p>";return;}
+ if(role()==="deputy"&&!profile().stage_scope){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>لم يحدد المدير المرحلة المصرح بها لهذا الحساب.</p>";return;}
+ state.stage=role()==="deputy"?profile().stage_scope:"primary";
+ await load();
+}
+function addNav(){
+ var nav=document.querySelector(".menu");if(!nav||!["admin","deputy"].includes(role())||document.getElementById("timetableNav"))return;
+ var btn=document.createElement("button");btn.id="timetableNav";btn.innerHTML="<span>🗓️</span> إدارة جداول الحصص";btn.onclick=function(){window.openSection("إدارة جداول الحصص",btn);};nav.appendChild(btn);
+}
+var previous=window.openSection;
+window.openSection=function(name,button){if(name==="إدارة جداول الحصص"){open().catch(function(e){root.innerHTML="<h3>إدارة جداول الحصص</h3><p class='module-empty'>"+esc(e.message)+"</p>";});document.querySelectorAll(".menu button").forEach(function(x){x.classList.remove("active");});if(button)button.classList.add("active");["dashboardStats","welcomeSection","dashboardAnnouncements"].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display="none";});var mods=document.querySelector(".modules");if(mods)mods.style.display="none";document.querySelectorAll(".section-heading").forEach(function(x){x.style.display="none";});return;}if(previous)return previous(name,button);};
+var oldInit=window.initAdminDashboard;window.initAdminDashboard=function(p){if(oldInit)oldInit(p);addNav();};
+window.addEventListener("load",addNav);addNav();
+})();
+</script>
+
     <!-- PostHog SDK: project token is injected at build time from a GitHub Actions variable -->
     <script src="./posthog-config.js"></script>
     <script>
