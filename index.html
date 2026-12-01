@@ -2256,8 +2256,11 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
 async function generate(){
  if(!allowed(state.stage)){say("التوليد متاح للمدير ونائب المرحلة فقط.","error");return;}
  if(!state.timetable){say("أنشئ الجدول أولاً.","warning");return;}
- var missing=state.classes.filter(function(c){return !state.classSubjects.some(function(cs){return cs.class_id===c.id&&state.links.some(function(l){return l.class_subject_id===cs.id;});});});
- if(missing.length){say("لا يمكن إكمال التوليد: توجد فصول بلا معلمين مسندين. عددها "+missing.length+"؛ أكمل إسناد المواد والمعلمين أولاً.","warning");return;}
+ var missing=state.classes.filter(function(c){return !state.classSubjects.some(function(cs){return String(cs.class_id)===String(c.id)&&state.links.some(function(l){return String(l.class_subject_id)===String(cs.id);});});});
+ if(missing.length){say("لا يمكن إكمال التوليد: توجد "+missing.length+" فصول بلا أي معلم مسند. أكمل إسناد المواد والمعلمين أولاً.","warning");return;}
+ var stageClassSubjectIds=state.classSubjects.map(function(cs){return String(cs.id);});
+ var eligibleTeacherIds=Array.from(new Set(state.links.filter(function(l){return stageClassSubjectIds.includes(String(l.class_subject_id));}).map(function(l){return String(l.teacher_id);})));
+ if(eligibleTeacherIds.length<state.classes.length){say("لا يمكن توليد جدول بلا تعارض: هذه المرحلة تضم "+state.classes.length+" فصلاً، وتحتاج إلى "+state.classes.length+" معلماً مختلفاً على الأقل في الفترة الواحدة، بينما المعلمون المسندون حالياً "+eligibleTeacherIds.length+". أكمل تسجيل المعلمين وإسنادهم ثم أعد التوليد.","warning");return;}
  var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return cs.class_id===c.id;}).forEach(function(cs){state.links.filter(function(l){return l.class_subject_id===cs.id;}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:l.teacher_id});});});});
  var daysToUse=[0,1,2,3,4],result=[],success=false;
  for(var attempt=0;attempt<30&&!success;attempt++){
