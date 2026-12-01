@@ -2112,8 +2112,8 @@ return true;}
 async function subjectAssignments(){
  var profile=window.currentUserProfile||{},isDeputy=deputy(),stageScope=profile.stage_scope||"";
  if(!admin()&&(!isDeputy||!stageScope)){root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-empty'>هذه الشاشة متاحة للمدير ونائب المدير المحدد نطاق مرحلته فقط.</p>";return true;}
- root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-muted'>اختر الفصل والمادة والمعلم. يظهر للمدير جميع الفصول، بينما يرى نائب المدير فصول مرحلته فقط. يجب أن يكون المعلم مسجلاً في المرحلة نفسها.</p><div class='module-form-grid'><label class='module-field'>الفصل<select id='assignClass'><option value=''>اختر الفصل</option></select></label><label class='module-field'>المادة<select id='assignSubject'><option value=''>اختر المادة</option></select></label><label class='module-field'>المعلم<select id='assignTeacher'><option value=''>اختر المعلم</option></select></label></div><div class='module-toolbar'><button class='module-btn' id='saveSubjectAssignment'>حفظ الإسناد</button></div><div id='assignmentSummary' class='module-muted'></div><div id='assignmentRows' class='module-table-wrap'>جارٍ تحميل الإسنادات...</div>";
  var allClasses=cache.classes||[],classes=isDeputy?allClasses.filter(c=>c.stage===stageScope):allClasses,subjects=cache.subjects||[],teachers=cache.teachers||[];
+ root.innerHTML="<h3>إسناد المواد والمعلمين</h3><p class='module-muted'>اختر الفصل والمادة والمعلم. يظهر للمدير جميع الفصول، بينما يرى نائب المدير فصول مرحلته فقط. يجب أن يكون المعلم مسجلاً في المرحلة نفسها.</p><div class='module-form-grid'><label class='module-field'>الفصل<select id='assignClass'><option value=''>اختر الفصل</option></select></label><label class='module-field'>المادة<select id='assignSubject'><option value=''>اختر المادة</option></select></label><label class='module-field'>المعلم<select id='assignTeacher'><option value=''>اختر المعلم</option></select></label></div><div class='module-toolbar'><button class='module-btn' id='saveSubjectAssignment'>حفظ الإسناد</button></div>"+(admin()?"<div class='module-card'><h4>تسجيل المعلم في المرحلة</h4><p class='module-muted'>يجب تسجيل المعلم في المرحلة قبل إسناد المواد والفصول إليه.</p><div class='module-form-grid'><label class='module-field'>المعلم<select id='assignStageTeacher'><option value=''>اختر المعلم</option>"+teachers.map(t=>"<option value='"+esc(t.id)+"'>"+esc(t.full_name)+"</option>").join("")+"</select></label><label class='module-field'>المرحلة<select id='assignStage'><option value='primary'>الابتدائية</option><option value='intermediate'>المتوسطة</option></select></label></div><button class='module-btn' id='saveTeacherStage'>إضافة المعلم للمرحلة</button></div>":"")+"<div id='assignmentSummary' class='module-muted'></div><div id='assignmentRows' class='module-table-wrap'>جارٍ تحميل الإسنادات...</div>";
  var [classSubjects,teacherLinks,stages]=await Promise.all([get("class_subjects","id,class_id,subject_id"),get("teacher_class_subjects","teacher_id,class_subject_id"),get("teacher_stages","teacher_id,stage")]);
  classSubjects=classSubjects.filter(cs=>classes.some(c=>String(c.id)===String(cs.class_id)));
  var cSel=document.getElementById("assignClass"),sSel=document.getElementById("assignSubject"),tSel=document.getElementById("assignTeacher");
@@ -2126,6 +2126,17 @@ async function subjectAssignments(){
   tSel.innerHTML="<option value=''>اختر المعلم</option>"+eligible.map(t=>"<option value='"+esc(t.id)+"'>"+esc(t.full_name)+"</option>").join("");
  }
  cSel.onchange=refreshChoices;refreshChoices();
+ if(admin()){
+  var stageBtn=document.getElementById("saveTeacherStage");
+  stageBtn.onclick=async function(){
+   var teacherId=document.getElementById("assignStageTeacher").value,stage=document.getElementById("assignStage").value;
+   if(!teacherId){msg("اختر المعلم أولاً.","warning");return;}
+   stageBtn.disabled=true;
+   try{var saved=await db.from("teacher_stages").upsert({teacher_id:Number(teacherId),stage:stage},{onConflict:"teacher_id,stage"});if(saved.error)throw saved.error;if(!stages.some(z=>String(z.teacher_id)===String(teacherId)&&z.stage===stage))stages.push({teacher_id:Number(teacherId),stage:stage});refreshChoices();msg("تم تسجيل المعلم في المرحلة.","success");}
+   catch(e){msg("تعذر تسجيل المعلم في المرحلة: "+e.message,"error");}
+   finally{stageBtn.disabled=false;}
+  };
+ }
  function draw(){
   var rows=classSubjects.map(cs=>{
    var c=classes.find(x=>String(x.id)===String(cs.class_id)),sub=subjects.find(x=>String(x.id)===String(cs.subject_id));
