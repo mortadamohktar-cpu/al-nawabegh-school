@@ -2218,11 +2218,9 @@ async function createTimetable(){
 async function saveDay(){
  if(!state.timetable||!allowed(state.stage))return;
  var c=Number(state.selectedClass),d=Number(state.selectedDay),sels=Array.from(document.querySelectorAll("#ttEditor select[data-period]"));
- var changes=sels.map(function(s){var p=Number(s.dataset.period),parts=s.value?s.value.split(":"):null;return {p:p,cs:parts?Number(parts[0]):null,t:parts?Number(parts[1]):null};});
- try{
-  for(var i=0;i<changes.length;i++){var x=changes[i],old=state.entries.find(function(e){return e.class_id===c&&e.weekday===d&&e.period_no===x.p;});if(old){var del=await db.from("timetable_entries").delete().eq("id",old.id);if(del.error)throw del.error;}if(x.cs){var ins=await db.from("timetable_entries").insert({timetable_id:state.timetable.id,class_id:c,weekday:d,period_no:x.p,class_subject_id:x.cs,teacher_id:x.t});if(ins.error)throw ins.error;}}
-  say("تم حفظ تعديلات اليوم. أي تعارض سيمنعه النظام تلقائياً.","success");await load();
- }catch(e){say("لم يكتمل الحفظ بسبب تعارض أو إسناد غير صحيح: "+e.message,"error");await load();}
+ var entries=sels.filter(function(s){return !!s.value;}).map(function(s){var parts=s.value.split(":");return {period_no:Number(s.dataset.period),class_subject_id:Number(parts[0]),teacher_id:Number(parts[1])};});
+ try{var saved=await db.rpc("replace_timetable_day",{p_timetable_id:state.timetable.id,p_class_id:c,p_weekday:d,p_entries:entries});if(saved.error)throw saved.error;say("تم حفظ تعديلات اليوم. أي تعارض سيمنعه النظام تلقائياً.","success");await load();}
+ catch(e){say("لم يتم الحفظ؛ رُفضت العملية بالكامل بسبب تعارض أو إسناد غير صحيح: "+e.message,"error");await load();}
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 async function generate(){
@@ -2246,8 +2244,9 @@ async function generate(){
  }
  if(!success){say("تعذر تكوين جدول كامل دون تعارض. راجع عدد المعلمين والإسنادات؛ قد لا يتوفر عدد كافٍ من المعلمين في بعض الفترات.","error");return;}
  if(!confirm("سيتم استبدال جميع حصص هذه المرحلة في هذا الجدول بجدول عشوائي جديد. هل تريد المتابعة؟"))return;
- var del=await db.from("timetable_entries").delete().eq("timetable_id",state.timetable.id);if(del.error){say(del.error.message,"error");return;}
- for(var i=0;i<result.length;i+=400){var ins=await db.from("timetable_entries").insert(result.slice(i,i+400));if(ins.error){say("تعذر حفظ التوليد: "+ins.error.message,"error");await load();return;}}
+ var payload=result.map(function(x){return {class_id:x.class_id,weekday:x.weekday,period_no:x.period_no,class_subject_id:x.class_subject_id,teacher_id:x.teacher_id};});
+ var replaced=await db.rpc("replace_timetable_entries",{p_timetable_id:state.timetable.id,p_entries:payload});
+ if(replaced.error){say("لم يتم استبدال الجدول؛ لم تتغير النسخة السابقة: "+replaced.error.message,"error");await load();return;}
  say("تم تكوين الجدول عشوائياً دون تعارضات: "+result.length+" حصة.","success");await load();
 }
 async function open(){
