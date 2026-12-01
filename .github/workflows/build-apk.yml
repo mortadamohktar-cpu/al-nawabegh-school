@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Validate app scripts and synchronized web assets
         run: |
           cmp -s index.html www/index.html || { echo "index.html and www/index.html are out of sync"; exit 1; }
@@ -50,14 +50,14 @@ jobs:
           for script in /tmp/nawabegh-inline-scripts/*.js; do node --check "$script"; done
           echo "All inline scripts passed syntax validation."
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -76,7 +76,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Al-Nawabegh-School-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
