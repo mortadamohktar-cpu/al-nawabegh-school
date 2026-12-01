@@ -2281,22 +2281,34 @@ async function generate(){
  var stageClassSubjectIds=state.classSubjects.map(function(cs){return String(cs.id);});
  var eligibleTeacherIds=Array.from(new Set(state.links.filter(function(l){return stageClassSubjectIds.includes(String(l.class_subject_id));}).map(function(l){return String(l.teacher_id);})));
  if(eligibleTeacherIds.length<state.classes.length){say("لا يمكن توليد جدول بلا تعارض: هذه المرحلة تضم "+state.classes.length+" فصلاً، وتحتاج إلى "+state.classes.length+" معلماً مختلفاً على الأقل في الفترة الواحدة، بينما المعلمون المسندون حالياً "+eligibleTeacherIds.length+". أكمل تسجيل المعلمين وإسنادهم ثم أعد التوليد.","warning");return;}
- var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return cs.class_id===c.id;}).forEach(function(cs){state.links.filter(function(l){return l.class_subject_id===cs.id;}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:l.teacher_id});});});});
- var daysToUse=[0,1,2,3,4],result=[],success=false;
- for(var attempt=0;attempt<30&&!success;attempt++){
-  var draft=[],failed=false,subjectLoad={};
-  state.classes.forEach(function(cl){subjectLoad[cl.id]={};});
-  for(var di=0;di<5&&!failed;di++)for(var p=1;p<=7&&!failed;p++){
-   var order=shuffle(state.classes.slice()),used={};
+ var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return String(cs.class_id)===String(c.id);}).forEach(function(cs){state.links.filter(function(l){return String(l.class_subject_id)===String(cs.id);}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:String(l.teacher_id)});});});});
+ var daysToUse=[0,1,2,3,4],result=[],success=false,subjectLoad={};
+ state.classes.forEach(function(cl){subjectLoad[cl.id]={};});
+ for(var di=0;di<5&&!success;di++){
+  var draft=[],failed=false;
+  for(var p=1;p<=7&&!failed;p++){
+   var order=shuffle(state.classes.slice()).sort(function(a,b){return new Set(classChoices[a.id].map(function(x){return x.t;})).size-new Set(classChoices[b.id].map(function(x){return x.t;})).size;});
+   var teacherOwner={},teacherForClass={};
+   function matchTeacher(classId,seen){
+    var options=shuffle(Array.from(new Set(classChoices[classId].map(function(x){return x.t;}))));
+    for(var ti=0;ti<options.length;ti++){
+     var teacherId=options[ti];if(seen[teacherId])continue;seen[teacherId]=true;
+     if(!teacherOwner[teacherId]||matchTeacher(teacherOwner[teacherId],seen)){teacherOwner[teacherId]=classId;teacherForClass[classId]=teacherId;return true;}
+    }
+    return false;
+   }
+   for(var ci=0;ci<order.length;ci++){if(!matchTeacher(order[ci].id,{})){failed=true;break;}}
+   if(failed)break;
    for(var ci=0;ci<order.length;ci++){
-    var cl=order[ci],choices=shuffle(classChoices[cl.id].slice()).filter(function(x){return !used[x.t];});
+    var cl=order[ci],choices=shuffle(classChoices[cl.id].filter(function(x){return x.t===teacherForClass[cl.id];}));
     if(!choices.length){failed=true;break;}
     var least=Math.min.apply(null,choices.map(function(x){return subjectLoad[cl.id][x.cs]||0;}));
     choices=choices.filter(function(x){return (subjectLoad[cl.id][x.cs]||0)===least;});
-    var pick=choices[0];used[pick.t]=true;subjectLoad[cl.id][pick.cs]=(subjectLoad[cl.id][pick.cs]||0)+1;draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:pick.t});
+    var pick=choices[0];subjectLoad[cl.id][pick.cs]=(subjectLoad[cl.id][pick.cs]||0)+1;
+    draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:Number(pick.t)});
    }
   }
-  if(!failed){result=draft;success=true;}
+  if(!failed){result=result.concat(draft);success=true;}
  }
  if(!success){say("تعذر تكوين جدول كامل دون تعارض. راجع عدد المعلمين والإسنادات؛ قد لا يتوفر عدد كافٍ من المعلمين في بعض الفترات.","error");return;}
  if(!confirm("سيتم استبدال جميع حصص هذه المرحلة في هذا الجدول بجدول عشوائي جديد. هل تريد المتابعة؟"))return;
