@@ -4,9 +4,14 @@ name: Deploy Al-Nawabegh School to GitHub Pages
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["Build Al-Nawabegh School APK"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -17,6 +22,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,6 +40,41 @@ jobs:
           mkdir -p site
           cp index.html site/index.html
           printf "window.NAWABEGH_POSTHOG_CONFIG = { token: '%s', host: 'https://us.i.posthog.com' };\\n" "$POSTHOG_PROJECT_TOKEN" > site/posthog-config.js
+      - name: Download APK from completed build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: Al-Nawabegh-School-APK
+          path: apk-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Keep latest successful APK on website updates
+        if: github.event_name != 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID=$(gh run list --workflow build-apk.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$RUN_ID" ]; then
+            mkdir -p apk-artifact
+            gh run download "$RUN_ID" --name Al-Nawabegh-School-APK --dir apk-artifact
+          else
+            echo "No previous successful APK artifact is available yet."
+          fi
+      - name: Publish APK at a direct Chrome download URL
+        run: |
+          mkdir -p site/downloads
+          APK=$(find apk-artifact -type f -name '*.apk' -print -quit 2>/dev/null || true)
+          if [ -n "$APK" ]; then
+            cp "$APK" site/downloads/Al-Nawabegh-School.apk
+            test -s site/downloads/Al-Nawabegh-School.apk
+            echo "APK is ready for the public Pages download path."
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            echo "The successful APK build did not contain an APK file." >&2
+            exit 1
+          else
+            echo "No APK has been published yet; website deployment will continue."
+          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
