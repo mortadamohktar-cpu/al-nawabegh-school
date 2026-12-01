@@ -2284,8 +2284,8 @@ async function generate(){
  var classChoices={};state.classes.forEach(function(c){classChoices[c.id]=[];state.classSubjects.filter(function(cs){return String(cs.class_id)===String(c.id);}).forEach(function(cs){state.links.filter(function(l){return String(l.class_subject_id)===String(cs.id);}).forEach(function(l){classChoices[c.id].push({cs:cs.id,t:String(l.teacher_id)});});});});
  var daysToUse=[0,1,2,3,4],result=[],success=false,subjectLoad={};
  state.classes.forEach(function(cl){subjectLoad[cl.id]={};});
- for(var di=0;di<5&&!success;di++){
-  var draft=[],failed=false;
+ var draft=[],failed=false;
+ for(var di=0;di<5&&!failed;di++){
   for(var p=1;p<=7&&!failed;p++){
    var order=shuffle(state.classes.slice()).sort(function(a,b){return new Set(classChoices[a.id].map(function(x){return x.t;})).size-new Set(classChoices[b.id].map(function(x){return x.t;})).size;});
    var teacherOwner={},teacherForClass={};
@@ -2308,8 +2308,8 @@ async function generate(){
     draft.push({timetable_id:state.timetable.id,class_id:cl.id,weekday:daysToUse[di],period_no:p,class_subject_id:pick.cs,teacher_id:Number(pick.t)});
    }
   }
-  if(!failed){result=result.concat(draft);success=true;}
  }
+ if(!failed){result=draft;success=true;}
  if(!success){say("تعذر تكوين جدول كامل دون تعارض. راجع عدد المعلمين والإسنادات؛ قد لا يتوفر عدد كافٍ من المعلمين في بعض الفترات.","error");return;}
  if(!confirm("سيتم استبدال جميع حصص هذه المرحلة في هذا الجدول بجدول عشوائي جديد. هل تريد المتابعة؟"))return;
  var payload=result.map(function(x){return {class_id:x.class_id,weekday:x.weekday,period_no:x.period_no,class_subject_id:x.class_subject_id,teacher_id:x.teacher_id};});
