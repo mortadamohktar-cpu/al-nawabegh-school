@@ -830,7 +830,139 @@ footer{border-top:1px solid var(--line)!important;color:#968b90!important}
       .card-icon,.module .icon { display:inline-flex; align-items:center; justify-content:center; }
       .card-icon svg,.module .icon svg { width:68%; height:68%; }
       .module .icon { color:#78364d; }
-\n    </style>
+\n    
+
+/* ===== ABO ASER PRO: refined light dashboard + tactile icon finish ===== */
+#NAWABEGH_DASHBOARD_STYLES {}
+.welcome-container {
+  position:relative;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 8% 12%,rgba(201,163,74,.12),transparent 27%),
+    linear-gradient(120deg,#fff 0%,#fcf7f8 100%) !important;
+  border-color:#eadde1;
+}
+.welcome-container::after {
+  content:"";
+  position:absolute;
+  left:-42px;bottom:-68px;
+  width:170px;height:170px;border-radius:50%;
+  border:1px solid rgba(201,163,74,.22);
+  box-shadow:0 0 0 13px rgba(201,163,74,.035),0 0 0 28px rgba(166,93,112,.025);
+  pointer-events:none;
+}
+.stats {gap:14px}
+.card {
+  min-width:0;
+  background:linear-gradient(150deg,#fff 0%,#fffdfb 65%,#fbf6f4 100%) !important;
+  border:1px solid #eee3e5 !important;
+  border-radius:19px !important;
+  box-shadow:0 5px 18px rgba(84,37,54,.055),inset 0 1px 0 #fff !important;
+}
+.card::after {
+  width:104px;height:104px;
+  left:-38px;bottom:-45px;
+  background:radial-gradient(circle,rgba(201,163,74,.11),rgba(201,163,74,0) 70%);
+}
+.card-icon {
+  width:48px;height:48px;
+  border-radius:16px;
+  color:#814354 !important;
+  background:
+    radial-gradient(circle at 28% 24%,rgba(255,255,255,.98) 0 8%,transparent 34%),
+    repeating-radial-gradient(circle at 35% 30%,rgba(255,255,255,.20) 0 1px,transparent 1px 4px),
+    linear-gradient(145deg,#fffaf1,#f1e6e3) !important;
+  border:1px solid rgba(201,163,74,.55);
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.95),inset -3px -3px 7px rgba(84,37,54,.08),0 4px 10px rgba(84,37,54,.09);
+}
+.card-icon svg {filter:drop-shadow(0 1px 0 rgba(255,255,255,.9))}
+.card h3 {color:#72535e !important}
+.number {color:#814354 !important}
+.modules {gap:14px}
+.module {
+  min-width:0;
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:116px;
+  padding:16px 10px !important;
+  color:#51434a !important;
+  background:linear-gradient(155deg,#fff,#fcf8f7) !important;
+  border:1px solid #eee3e5 !important;
+  border-radius:17px !important;
+  box-shadow:0 5px 16px rgba(84,37,54,.055),inset 0 1px 0 #fff;
+  font-weight:700;
+  line-height:1.55;
+  -webkit-tap-highlight-color:transparent;
+}
+.module .icon {
+  width:49px;height:49px;
+  margin:0 0 2px !important;
+  border-radius:16px;
+  color:#814354 !important;
+  background:
+    radial-gradient(circle at 28% 24%,rgba(255,255,255,.98) 0 8%,transparent 34%),
+    repeating-radial-gradient(circle at 35% 30%,rgba(255,255,255,.22) 0 1px,transparent 1px 4px),
+    linear-gradient(145deg,#fffaf1,#f1e6e3);
+  border:1px solid rgba(201,163,74,.58);
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.95),inset -3px -3px 7px rgba(84,37,54,.08),0 4px 10px rgba(84,37,54,.09);
+}
+.module .icon svg {width:65%;height:65%}
+.module:hover,.module:focus-visible {
+  color:#78364d !important;
+  background:linear-gradient(145deg,#fff,#f8edf0) !important;
+  border-color:rgba(201,163,74,.85) !important;
+  box-shadow:0 9px 22px rgba(84,37,54,.10);
+}
+.menu button {min-height:48px}
+.nav-icon {
+  background:
+    radial-gradient(circle at 28% 24%,rgba(255,255,255,.98) 0 8%,transparent 34%),
+    repeating-radial-gradient(circle at 35% 30%,rgba(255,255,255,.18) 0 1px,transparent 1px 4px),
+    linear-gradient(145deg,#fffaf1,#f1e6e3) !important;
+}
+#content {
+  background:#fff !important;
+  border-color:#eee3e5 !important;
+  box-shadow:0 6px 20px rgba(84,37,54,.045);
+  color:#51434a;
+}
+#content h3 {color:#814354 !important}
+#content p {color:#6f666b !important}
+.section-heading h2 {color:#624650}
+.btn-refresh:focus-visible,.module:focus-visible,.menu button:focus-visible {
+  outline:3px solid rgba(201,163,74,.48);
+  outline-offset:3px;
+}
+@media(max-width:768px) {
+  .modules {grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:11px}
+  .module {min-height:108px;padding:13px 8px !important;font-size:13px}
+  .module .icon {width:45px;height:45px}
+  .welcome-container {gap:12px}
+  .welcome-content {min-width:0;flex:1 1 190px}
+  .btn-refresh {padding:9px 12px}
+}
+@media(max-width:420px) {
+  .stats {gap:9px !important}
+  .card {border-radius:15px !important}
+  .card-icon {width:42px;height:42px;border-radius:14px}
+  .modules {gap:9px}
+  .module {min-height:102px;border-radius:15px !important}
+  .module .icon {width:42px;height:42px;border-radius:14px}
+  .welcome-container {padding:15px 13px}
+}
+@media(hover:none) {
+  .card:hover,.module:hover,.announcement-card:hover {transform:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  .card,.module,.announcement-card,.welcome-container {transition:none !important;animation:none !important}
+}
+
+</style>
 
 <style id="NAWABEGH_AUTH_GATE">
 :root {
