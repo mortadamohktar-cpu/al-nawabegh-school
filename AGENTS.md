@@ -1,10 +1,20 @@
+## Shared operating rules (mandatory)
+- Treat GitHub as the durable source of truth for code and approved project decisions.
+- Preserve user-approved decisions; clearly label new ideas as PROPOSED and wait for approval before material changes.
+- Use relevant connected tools/agents when they materially help, but claim use or success only when an execution result confirms it.
+- Avoid repetitive scans; batch useful inspection and make costly operations produce a concrete deliverable.
+- Prefer free solutions. Explain and obtain approval before paid services, subscriptions, paid APIs, or nonzero-cost resources.
+- Conserve limited TinyFish credits; do not spend them on routine checks.
+- Never request or commit passwords, API keys, tokens, auth files, or environment secrets.
+- Before substantial work, read the central agreement and project instructions, confirm repository/branch/status, then make the smallest useful change and verify it.
+- Report exact files/branch changed, actual tests and results, and remaining blockers. Never present proposals or unverified work as completed.
+- Keep the workflow usable from the user's HONOR 200 Android phone; provide short, copyable steps when manual action is necessary.
+- Tool roles are complementary: GitHub, OpenCode, Codex, Claude Code, Canva, Figma, MagicPath, Supabase, Remotion, HyperFrames/GSAP and other connected tools are selected by task. Do not replace or reconfigure existing agents without approval.
+- Both + Autonomous remains the approved direction: work through GitHub and use OpenCode as an additional phone-accessible agent while retaining Codex and Claude Code. GitHub Actions rendering is not assumed implemented; verify per project.
+- Use decision labels: APPROVED, PROPOSED, IN_PROGRESS, VERIFIED_DONE, BLOCKED, SUPERSEDED.
+- Full agreement: https://github.com/mortadamohktar-cpu/codex-claude-bridge/blob/main/MASTER_WORKING_AGREEMENT.md
+
 # Project Instructions — Al-Nawabegh / ABO ASER PRO
-
-## Mandatory shared agreement
-Before substantial work, read the central rules:
-https://github.com/mortadamohktar-cpu/codex-claude-bridge/blob/main/MASTER_WORKING_AGREEMENT.md
-
-These local instructions supplement the central agreement. If they conflict, preserve user-approved project decisions and ask before changing them.
 
 ## Project identity and direction
 - School: مدرسة النوابغ الخاصة (Al-Nawabegh Private School).
