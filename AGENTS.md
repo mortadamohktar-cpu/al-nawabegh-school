@@ -9,8 +9,8 @@
 - Before substantial work, read the central agreement and project instructions, confirm repository/branch/status, then make the smallest useful change and verify it.
 - Report exact files/branch changed, actual tests and results, and remaining blockers. Never present proposals or unverified work as completed.
 - Keep the workflow usable from the user's HONOR 200 Android phone; provide short, copyable steps when manual action is necessary.
-- Tool roles are complementary: GitHub, OpenCode, Codex, Claude Code, Canva, Figma, MagicPath, Supabase, Remotion, HyperFrames/GSAP and other connected tools are selected by task. Do not replace or reconfigure existing agents without approval.
-- Both + Autonomous remains the approved direction: work through GitHub and use OpenCode as an additional phone-accessible agent while retaining Codex and Claude Code. GitHub Actions rendering is not assumed implemented; verify per project.
+- Tool roles are complementary: GitHub, Codex and Claude Code, Canva, Figma, MagicPath, Supabase, Remotion, HyperFrames/GSAP and other connected tools are selected by task. Do not replace or reconfigure existing agents without approval.
+- Both + Autonomous remains the approved direction: work through GitHub and use Codex and Claude Code as the approved coding agents. GitHub Actions rendering is not assumed implemented; verify per project.
 - Use decision labels: APPROVED, PROPOSED, IN_PROGRESS, VERIFIED_DONE, BLOCKED, SUPERSEDED.
 - Full agreement: https://github.com/mortadamohktar-cpu/codex-claude-bridge/blob/main/MASTER_WORKING_AGREEMENT.md
 
